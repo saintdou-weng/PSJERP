@@ -115,7 +115,14 @@
     '#psjl .pl-note{color:#64748b;font-size:12.5px;margin:4px 0 0}' +
     '.psjl-in{margin:10px 0 0;padding:10px 12px;border:1px dashed #93c5fd;border-radius:12px;background:rgba(239,246,255,.7)}.psjl-in .h{font-weight:700;font-size:13px;color:#1e3a8a;margin:0 0 6px}.psjl-in button{border:1px solid #bfdbfe;background:#fff;border-radius:999px;padding:5px 11px;margin:3px 4px 0 0;cursor:pointer;font:600 12.5px system-ui;color:#1e3a8a}';
   function css() { if (doc.getElementById('psjl-css')) return; var s = doc.createElement('style'); s.id = 'psjl-css'; s.textContent = CSS; (doc.head || doc.documentElement).appendChild(s); }
-  var el = null;
+  var el = null, fitOn = false;
+  /* 被嵌在別的頁面、而且框被撐得很高時：遮罩只蓋「框在螢幕上看得到的那一段」，卡片才不會跑到螢幕外 */
+  function fitVisible() {
+    try { var f = g.frameElement; if (!f || !el) return; var r = f.getBoundingClientRect(), vh = g.parent.innerHeight, top = Math.max(0, -r.top), vis = Math.min(vh, r.bottom) - Math.max(0, r.top); if (vis < 120) return;
+      el.style.top = top + 'px'; el.style.bottom = 'auto'; el.style.height = vis + 'px'; var bx = el.querySelector('.pl-bx'); if (bx) bx.style.height = Math.round(vis * 0.94) + 'px';
+      if (!fitOn) { fitOn = true; var re = function () { if (el && el.classList.contains('on')) fitVisible(); }; g.parent.addEventListener('scroll', re, { passive: true }); g.parent.addEventListener('resize', re); try { g.parent.document.addEventListener('scroll', re, { passive: true, capture: true }); } catch (_) {} }
+    } catch (_) {}
+  }
   function ensure() {
     if (el) return el; css();
     el = doc.createElement('div'); el.id = 'psjl'; el.setAttribute('data-nobrick', '1');
@@ -169,7 +176,7 @@
   var LAST = null;
   function open(o) {
     o = o || {}; if (!o.from) return; o.to = o.to || o.from; LAST = o;
-    ensure(); try { var f = g.frameElement; if (f) { var rr = f.getBoundingClientRect(), vh = g.parent.innerHeight; if (rr.top < 0 || rr.bottom > vh + 2) f.scrollIntoView({ block: rr.height <= vh ? 'end' : 'start' }); } } catch (_) {} el.classList.add('on');
+    ensure(); fitVisible(); el.classList.add('on');
     el.querySelector('.pl-tt').textContent = (o.title || ((lineOf(o.line) || L('全廠', 'Factory')) + ' · ' + period(o))) + ' · ' + L('出勤人員', 'Staff present');
     el.querySelector('.pl-sub').textContent = L('資料來源：PSJHR（這台裝置上的出勤與員工資料）', 'Source: PSJHR attendance and staff on this device');
     el.querySelector('.pl-bd').innerHTML = '<div class="pl-card">⏳ ' + E(L('讀取 PSJHR 出勤…', 'Reading PSJHR attendance…')) + '</div>';
