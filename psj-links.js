@@ -169,7 +169,7 @@
   var LAST = null;
   function open(o) {
     o = o || {}; if (!o.from) return; o.to = o.to || o.from; LAST = o;
-    ensure(); el.classList.add('on');
+    ensure(); try { var f = g.frameElement; if (f) { var rr = f.getBoundingClientRect(), vh = g.parent.innerHeight; if (rr.top < 0 || rr.bottom > vh + 2) f.scrollIntoView({ block: rr.height <= vh ? 'end' : 'start' }); } } catch (_) {} el.classList.add('on');
     el.querySelector('.pl-tt').textContent = (o.title || ((lineOf(o.line) || L('全廠', 'Factory')) + ' · ' + period(o))) + ' · ' + L('出勤人員', 'Staff present');
     el.querySelector('.pl-sub').textContent = L('資料來源：PSJHR（這台裝置上的出勤與員工資料）', 'Source: PSJHR attendance and staff on this device');
     el.querySelector('.pl-bd').innerHTML = '<div class="pl-card">⏳ ' + E(L('讀取 PSJHR 出勤…', 'Reading PSJHR attendance…')) + '</div>';

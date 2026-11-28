@@ -6542,8 +6542,8 @@ init();
  const relOf=k=>[...refs('report'),...refs('guide')].filter(r=>String(r.pages||'').split(',').map(x=>x.trim()).includes(k)).sort((a,b)=>String(b.src_date).localeCompare(String(a.src_date)));
  const relItem=r=>`<details style="border-top:1px solid var(--line-2);padding:6px 0"><summary style="cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="st ${tyCls(r.rtype||r.category)}">${esc(r.rtype||r.category||'')}</span><b style="font-size:13px">${esc(r.title)}</b><span class="small muted">${esc(r.src_from||'')} · ${esc(r.src_date||'')}</span></summary>
    ${r.isnot?`<p class="note warn small" style="margin:6px 0">⚠️ ${esc(r.isnot)}</p>`:''}${pts(r.points)}${r.attach?`<p class="small muted" style="margin:6px 0 0">📎 ${L('原信附件：','Attachment: ')}${esc(r.attach)}</p>`:''}${full(r)}</details>`;
- window.refRelBox=function(k){ const R=relOf(k); if(!R.length)return ''; return `<div class="panel" style="margin:0 0 14px;padding:10px 14px"><div style="display:flex;gap:8px;align-items:center"><b>📎 ${L('相關報告','Related reports')}（${R.length}）</b><span class="small muted">${L('Paul 寫的分析與說明；點開看重點。黃色＝試算／假設，不是實際帳。','Paul’s analyses; yellow = estimate, not actual books.')}</span><a class="small" style="margin-left:auto" href="#guides">${L('全部 →','All →')}</a></div>${R.map(relItem).join('')}</div>` };
- const injectRel=(k,h)=>{ h=String(h); const box=refRelBox(k); if(!box)return h; const i=h.indexOf('<div class="acts">'); if(i>=0){ const j=h.indexOf('</div></div>',i); if(j>=0)return h.slice(0,j+12)+box+h.slice(j+12) } return box+h };
+ window.refRelBox=function(k){ const R=relOf(k); if(!R.length)return ''; /* 11/29 Paul：報告不要佔住上面的選單 → 收合成一行，車縫等嵌入頁放到最下面 */ return `<details class="panel relbox" style="margin:14px 0;padding:8px 14px"><summary style="cursor:pointer;display:flex;gap:8px;align-items:center;list-style:none"><b>📎 ${L('相關報告','Related reports')}（${R.length}）▸</b><span class="small muted">${L('點開看 Paul 寫的分析與說明（黃色＝試算／假設）','Tap to open Paul’s analyses')}</span><a class="small" style="margin-left:auto" href="#guides">${L('全部 →','All →')}</a></summary>${R.map(relItem).join('')}</details>` };
+ const REL_BOTTOM=new Set(['production','p-prodplan','p-sewing','p-ie','labor']);const injectRel=(k,h)=>{ h=String(h); const box=refRelBox(k); if(!box)return h; if(REL_BOTTOM.has(k))return h+box; const i=h.indexOf('<div class="acts">'); if(i>=0){ const j=h.indexOf('</div></div>',i); if(j>=0)return h.slice(0,j+12)+box+h.slice(j+12) } return box+h };
  const REL_PAGES=['p-ie','styles','factory-cost','costing','stylepl','dmargin','forecast','production','p-prodplan','p-sewing','labor','ordercenter'];
  REL_PAGES.forEach(k=>{ const o=RENDER[k]; if(typeof o!=='function'||o.__rel)return; const w=function(){ return injectRel(k,o.apply(this,arguments)) }; w.__rel=1; RENDER[k]=w });
  /* 守則頁：連報告一起列 */
@@ -6713,7 +6713,7 @@ init();
 </script>
 
 <script src="music.js?v=2.29" defer></script>
-<script src="psj-links.js?v=4" defer></script>
+<script src="psj-links.js?v=5" defer></script>
 <!-- VRT swipe-tabs：左右滑動（手指／滑鼠拖曳）切換分頁，只聽手勢、不改資料 -->
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js" defer></script>
 <!-- 2026-11-22 主頁摘要輪播（同 Admin OS 首頁瀏覽方式：分類標籤、彩色卡、左右滑、每格可點進頁面） -->
