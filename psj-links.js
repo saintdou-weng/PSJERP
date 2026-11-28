@@ -123,10 +123,16 @@
     el.addEventListener('click', function (e) {
       if (e.target === el || e.target.closest('.pl-x')) { el.classList.remove('on'); return; }
       var j = e.target.closest('[data-jump]'); if (j && LAST) { var d = j.getAttribute('data-jump'); open({ line: LAST.line, from: d, to: d, ops: null }); return; }
+      var pe = e.target.closest('[data-emp]'); if (pe) { openEmp(pe.getAttribute('data-emp'), [].slice.call(el.querySelectorAll('[data-emp]')).map(function (x) { return x.getAttribute('data-emp'); })); return; }
       var b = e.target.closest('[data-go]'); if (b) { var t = el.querySelector('#pl-' + b.getAttribute('data-go')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && el.classList.contains('on')) el.classList.remove('on'); });
     doc.body.appendChild(el); return el;
+  }
+  /* v4（Paul 11/29）點員工 → 生產平台的員工卡（照片、效率、多能工、出勤圖，可再點線別／款式／同事，形成循環） */
+  function openEmp(no, sib) {
+    try { var w = [g, g.parent, g.top]; for (var i = 0; i < w.length; i++) { if (w[i] && typeof w[i].VRTHubOpen === 'function') { el.classList.remove('on'); w[i].VRTHubOpen('emp', no, sib); return; } } } catch (_) {}
+    g.open('https://saintdou-weng.github.io/vrt-prod/vrt_hub_v1.html#open=' + encodeURIComponent('emp|' + no), '_blank');
   }
   function photo(no, node) { get('photo|' + no).then(function (d) { var u = d && (d.data || d.url || (typeof d === 'string' ? d : '')); if (u && /^(data:|https?:|blob:)/.test(u)) { node.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; node.textContent = ''; } }); }
   function period(o) { return o.from === o.to ? o.from : o.from + ' ～ ' + o.to; }
@@ -150,7 +156,7 @@
       h += '<div class="pl-sec" id="pl-' + c + '">' + C[0] + ' ' + E(c === 'line' && r.line ? r.line : L(C[1], C[2])) + ' · ' + r.cats[c].length + ' ' + E(L('人', 'ppl')) + '</div><div class="pl-grid">';
       r.cats[c].forEach(function (x) {
         var e = x.e, p = x.p;
-        h += '<div class="pl-p"><div class="pl-ph" data-ph="' + E(e.no) + '">👤</div><div class="m"><div class="no">' + E(e.no) + '</div><div class="nm">' + E(e.name || e.en || '—') + '</div><div class="sb">' + E([e.grp, e.pos].filter(Boolean).join(' · ')) + '</div></div>' +
+        h += '<div class="pl-p" data-emp="' + E(e.no) + '" style="cursor:pointer" title="' + E(L('點了看員工卡', 'Open employee card')) + '"><div class="pl-ph vrt-noinv" data-ph="' + E(e.no) + '">👤</div><div class="m"><div class="no">' + E(e.no) + '</div><div class="nm">' + E(e.name || e.en || '—') + '</div><div class="sb">' + E([e.grp, e.pos].filter(Boolean).join(' · ')) + '</div></div>' +
           '<div class="r">' + (single ? E((p.tin || '—') + ' – ' + (p.tout || '—')) : E(p.n + ' ' + L('天', 'd'))) + '<br>' + E((Math.round(p.hrs * 10) / 10) + 'h') + '</div></div>';
       });
       h += '</div>';
@@ -187,5 +193,5 @@
   }
   var REG = {};
   doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-psjl]'); if (!b) return; var o = REG[b.getAttribute('data-psjl')]; if (o) { e.preventDefault(); e.stopPropagation(); css(); open(o); } }, true);
-  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 1 };
+  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 4, openEmp: openEmp };
 })(window);
