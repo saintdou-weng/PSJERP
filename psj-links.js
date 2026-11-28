@@ -31,16 +31,17 @@
       });
     });
   }
-  function lineOf(s) { var m = String(s || '').toUpperCase().replace(/\s+/g, '').match(/^(?:SEWING)?(?:LINE|L)0*(\d{1,2})$/); return m ? 'LINE' + (+m[1]) : ''; }
+  function lineOf(s) { var t = String(s || '').toUpperCase().replace(/\s+/g, ''); var m = t.match(/^(?:SEWING)?(?:LINE|L)0*(\d{1,2})$/) || t.match(/(?:^|[^A-Z])(?:LINE|L)0*(\d{1,2})(?!\d)/) || t.match(/第0*(\d{1,2})(?:線|組)/); return m && +m[1] >= 1 && +m[1] <= 20 ? 'LINE' + (+m[1]) : ''; }
   /* 組別 → 類別 */
   function catOf(grp, pos) {
     var G = String(grp || '').toUpperCase(), P = String(pos || '');
-    if (lineOf(G)) return 'line';
+    if (/^(?:SEWING)?(?:LINE|L)0*\d{1,2}$/.test(G.replace(/\s+/g, ''))) return 'line';
     if (/^QC/.test(G)) return 'qc';
     if (/^PACKING|FINISH|IRON|整燙|包裝/.test(G) || /iron|press|finish|packing/i.test(P)) return 'pack';
     if (/^CUTTING|MARKER/.test(G)) return 'cut';
     /* 2026-11-23 Paul：生產支援只留跟車縫線直接有關的——巡線服務、車縫主管、機修；倉庫、PC、IE、訓練線、樣品線等不列 */
     if (/SERVICE ON LINE|SUPERVISOR SEWING|^MECHANIC/.test(G)) return 'sup';
+    if (lineOf(G)) return 'line';
     return 'other';
   }
   var CATS = { line: ['🧵', '這條線', 'This line'], qc: ['🔍', '品管 QC', 'QC'], pack: ['📦', '包裝／整燙', 'Packing / pressing'], cut: ['✂️', '裁剪', 'Cutting'], sup: ['🛠', '巡線・車縫主管・機修', 'Line service, supervisors, mechanics'] };
@@ -50,9 +51,10 @@
       if (!d) return false;
       EMP = {};
       (d.empdet || []).forEach(function (r) { if (r && r.emp_no != null) EMP[String(r.emp_no)] = { no: String(r.emp_no), name: r.name || '', en: r.name_en || '', grp: r.group || '', pos: r.position || '', join: r.join_date || '', sex: r.sex || '' }; });
-      (d.emp || []).forEach(function (r) { var k = String(r.emp_no); if (!EMP[k]) EMP[k] = { no: k, name: r.name || '', grp: '', pos: '', join: r.join_date || '' }; });
-      FILES = (d.hrfiles || []).filter(function (f) { return f && f.rep === 'att' && f.range && f.range[0]; });
-      return true;
+      (d.emp || []).forEach(function (r) { var k = String(r.emp_no); if (!EMP[k]) EMP[k] = { no: k, name: r.name || '', en: r.name_en || '', grp: '', pos: '', join: r.join_date || '' }; else { if (!EMP[k].name) EMP[k].name = r.name || ''; if (!EMP[k].en) EMP[k].en = r.name_en || ''; } });
+      FILES = (d.hrfiles || []).filter(function (f) { if (f && typeof f.range === 'string') { try { f.range = JSON.parse(f.range); } catch (_) {} } return f && f.rep === 'att' && f.range && f.range[0]; });
+      /* PSJHR 員工頁的組別（HRA-PAY：Line 2…）也拿來判斷線別 */
+      return get('hp_v1').then(function (hp) { var O = (hp && hp.org && hp.org.rows) || {}; Object.keys(O).forEach(function (k) { var e = EMP[k] || EMP[String(k).replace(/^0+/, '')]; if (e && O[k]) { e.sec = String(O[k].s || ''); if (!e.pos && O[k].p) e.pos = String(O[k].p); } }); return true; }, function () { return true; });
     });
   }
   function batch(key) {
@@ -84,8 +86,8 @@
       return present(o.from, o.to).then(function (pr) {
         var line = lineOf(o.line), last = FILES.reduce(function (m, f) { var e = f.range[1] || f.range[0]; return e > m ? e : m; }, ''), out = { ok: true, line: line, from: o.from, to: o.to, nDays: pr.nDays, files: pr.files, cats: {}, last: last };
         Object.keys(pr.P).forEach(function (no) {
-          var e = EMP[no] || { no: no, name: '', grp: '', pos: '' }, c = catOf(e.grp, e.pos);
-          if (c === 'line') { if (!line || lineOf(e.grp) !== line) { if (line) return; } }
+          var e = EMP[no] || { no: no, name: '', grp: '', pos: '' }, c = catOf(e.grp || e.sec, e.pos); if (c === 'other' && e.sec) c = catOf(e.sec, e.pos);
+          if (c === 'line') { if (!line || (lineOf(e.grp) || lineOf(e.sec)) !== line) { if (line) return; } }
           if (c === 'other') return;
           (out.cats[c] = out.cats[c] || []).push({ e: e, p: pr.P[no] });
         });
@@ -114,7 +116,8 @@
     '#psjl .pl-p .r{text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:#334155;white-space:nowrap}' +
     '#psjl .pl-note{color:#64748b;font-size:12.5px;margin:4px 0 0}' +
     '.psjl-in{margin:10px 0 0;padding:10px 12px;border:1px dashed #93c5fd;border-radius:12px;background:rgba(239,246,255,.7)}.psjl-in .h{font-weight:700;font-size:13px;color:#1e3a8a;margin:0 0 6px}.psjl-in button{border:1px solid #bfdbfe;background:#fff;border-radius:999px;padding:5px 11px;margin:3px 4px 0 0;cursor:pointer;font:600 12.5px system-ui;color:#1e3a8a}';
-  function css() { if (doc.getElementById('psjl-css')) return; var s = doc.createElement('style'); s.id = 'psjl-css'; s.textContent = CSS; (doc.head || doc.documentElement).appendChild(s); }
+  function cssMount(c) { return c.replace(/#psjl /g, '.psjl-mount '); }
+  function css() { if (doc.getElementById('psjl-css')) return; var s = doc.createElement('style'); s.id = 'psjl-css'; s.textContent = CSS + cssMount(CSS); (doc.head || doc.documentElement).appendChild(s); }
   var el = null, fitOn = false;
   /* 被嵌在別的頁面、而且框被撐得很高時：遮罩只蓋「框在螢幕上看得到的那一段」，卡片才不會跑到螢幕外 */
   function fitVisible() {
@@ -138,13 +141,13 @@
   }
   /* v4（Paul 11/29）點員工 → 生產平台的員工卡（照片、效率、多能工、出勤圖，可再點線別／款式／同事，形成循環） */
   function openEmp(no, sib) {
-    try { var w = [g, g.parent, g.top]; for (var i = 0; i < w.length; i++) { if (w[i] && typeof w[i].VRTHubOpen === 'function') { el.classList.remove('on'); w[i].VRTHubOpen('emp', no, sib); return; } } } catch (_) {}
+    try { var w = [g, g.parent, g.top]; for (var i = 0; i < w.length; i++) { if (w[i] && typeof w[i].VRTHubOpen === 'function') { if (el) el.classList.remove('on'); w[i].VRTHubOpen('emp', no, sib); return; } } } catch (_) {}
     g.open('https://saintdou-weng.github.io/vrt-prod/vrt_hub_v1.html#open=' + encodeURIComponent('emp|' + no), '_blank');
   }
   function photo(no, node) { get('photo|' + no).then(function (d) { var u = d && (d.data || d.url || (typeof d === 'string' ? d : '')); if (u && /^(data:|https?:|blob:)/.test(u)) { node.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; node.textContent = ''; } }); }
   function period(o) { return o.from === o.to ? o.from : o.from + ' ～ ' + o.to; }
-  function render(o, r) {
-    var B = el.querySelector('.pl-bd');
+  function render(o, r, B) {
+    B = B || el.querySelector('.pl-bd');
     if (!r.ok) { B.innerHTML = '<div class="pl-card">⚠️ ' + E(L('這台裝置還沒有 PSJHR 的資料。請先在這台裝置開一次 PSJHR（員工、出勤會自動下載），再回來點。', 'No PSJHR data on this device yet. Open PSJHR once on this device, then try again.', 'សូមបើក PSJHR ម្តងសិន')) + '</div>'; return; }
     var order = ['line', 'qc', 'pack', 'cut', 'sup'], have = order.filter(function (c) { return (r.cats[c] || []).length; });
     var single = o.from === o.to, mx = Math.max.apply(null, have.map(function (c) { return r.cats[c].length; }).concat([1]));
@@ -173,6 +176,16 @@
     var io = 'IntersectionObserver' in g ? new IntersectionObserver(function (es) { es.forEach(function (x) { if (x.isIntersecting) { io.unobserve(x.target); photo(x.target.getAttribute('data-ph'), x.target); } }); }, { root: B, rootMargin: '200px' }) : null;
     ph.forEach(function (n) { if (io) io.observe(n); else photo(n.getAttribute('data-ph'), n); });
   }
+  /* v6（Paul 11/29）別的卡片裡直接嵌整份人員清單（不用再按按鈕）：照片、工號、上下班；點人開員工卡 */
+  function mount(node, o) {
+    if (!node || !o || !o.from) return; o.to = o.to || o.from; css(); node.classList.add('psjl-mount');
+    node.innerHTML = '<div class="pl-card">⏳ ' + E(L('讀取 PSJHR 出勤…', 'Reading PSJHR attendance…')) + '</div>';
+    if (!node.__psjl) { node.__psjl = 1; node.addEventListener('click', function (e) {
+      var pe = e.target.closest('[data-emp]'); if (pe) { e.stopPropagation(); openEmp(pe.getAttribute('data-emp'), [].slice.call(node.querySelectorAll('[data-emp]')).map(function (x) { return x.getAttribute('data-emp'); })); return; }
+      var b = e.target.closest('[data-go]'); if (b) { e.stopPropagation(); var t = node.querySelector('#pl-' + b.getAttribute('data-go')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      var j = e.target.closest('[data-jump]'); if (j) { e.stopPropagation(); var d = j.getAttribute('data-jump'); mount(node, { line: o.line, from: d, to: d }); } }); }
+    staff(o).then(function (r) { render(o, r, node); }, function (e) { node.innerHTML = '<div class="pl-card">⚠️ ' + E(e && e.message || e) + '</div>'; });
+  }
   var LAST = null;
   function open(o) {
     o = o || {}; if (!o.from) return; o.to = o.to || o.from; LAST = o;
@@ -200,5 +213,5 @@
   }
   var REG = {};
   doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-psjl]'); if (!b) return; var o = REG[b.getAttribute('data-psjl')]; if (o) { e.preventDefault(); e.stopPropagation(); css(); open(o); } }, true);
-  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 4, openEmp: openEmp };
+  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 6, openEmp: openEmp, mount: mount };
 })(window);
