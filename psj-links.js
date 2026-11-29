@@ -158,7 +158,10 @@
     try { var w = [g, g.parent, g.top]; for (var i = 0; i < w.length; i++) { if (w[i] && typeof w[i].VRTHubOpen === 'function') { if (el) el.classList.remove('on'); w[i].VRTHubOpen('emp', no, sib); return; } } } catch (_) {}
     g.open('https://saintdou-weng.github.io/vrt-prod/vrt_hub_v1.html#open=' + encodeURIComponent('emp|' + no), '_blank');
   }
-  function photo(no, node) { get('photo|' + no).then(function (d) { var u = d && (d.data || d.url || (typeof d === 'string' ? d : '')); if (u && /^(data:|https?:|blob:)/.test(u)) { node.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; node.textContent = ''; } }); }
+  /* 照片顏色要正：算這張照片上面疊了幾層 invert（深色主題反相、外層 iframe 反相…），奇數層就自己再反一次 */
+  function invCount(n, w) { var c = 0; try { while (n && n.nodeType === 1) { var f = w.getComputedStyle(n).filter || ''; if (/invert\(\s*(1|100%)/.test(f)) c++; n = n.parentElement; } } catch (_) {} return c; }
+  function fixPhoto(node) { try { node.style.filter = 'none'; var c = invCount(node.parentElement, g), w = g; while (w !== w.parent) { var fe = w.frameElement; if (!fe) break; c += invCount(fe, w.parent); w = w.parent; } node.style.filter = c % 2 ? 'invert(1) hue-rotate(180deg)' : 'none'; } catch (_) {} }
+  function photo(no, node) { get('photo|' + no).then(function (d) { var u = d && (d.data || d.url || (typeof d === 'string' ? d : '')); if (u && /^(data:|https?:|blob:)/.test(u)) { node.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; node.textContent = ''; fixPhoto(node); } }); }
   function period(o) { return o.from === o.to ? o.from : o.from + ' ～ ' + o.to; }
   function render(o, r, B) {
     B = B || el.querySelector('.pl-bd');
@@ -182,7 +185,7 @@
       h += '<div class="pl-sec" id="pl-' + c + '">' + C[0] + ' ' + E(c === 'line' && r.line ? r.line : L(C[1], C[2])) + ' · ' + r.cats[c].length + ' ' + E(L('人', 'ppl')) + '</div><div class="pl-grid">';
       r.cats[c].forEach(function (x) {
         var e = x.e, p = x.p;
-        h += '<div class="pl-p" data-emp="' + E(e.no) + '" style="cursor:pointer" title="' + E(L('點了看員工卡', 'Open employee card')) + '"><div class="pl-ph vrt-noinv" data-ph="' + E(e.no) + '">👤</div><div class="m"><div class="no">' + E(e.no) + '</div><div class="nm">' + E(e.name || e.en || '—') + '</div><div class="sb">' + E([e.grp, e.pos].filter(Boolean).join(' · ')) + '</div></div>' +
+        h += '<div class="pl-p" data-emp="' + E(e.no) + '" style="cursor:pointer" title="' + E(L('點了看員工卡', 'Open employee card')) + '"><div class="pl-ph" data-ph="' + E(e.no) + '">👤</div><div class="m"><div class="no">' + E(e.no) + '</div><div class="nm">' + E(e.name || e.en || '—') + '</div><div class="sb">' + E([e.grp, e.pos].filter(Boolean).join(' · ')) + '</div></div>' +
           '<div class="r">' + (single ? E((p.tin || '—') + ' – ' + (p.tout || '—')) : E(p.n + ' ' + L('天', 'd'))) + '<br>' + E((Math.round(p.hrs * 10) / 10) + 'h') + '</div></div>';
       });
       h += '</div>';
