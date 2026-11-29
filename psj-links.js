@@ -79,12 +79,26 @@
       return { P: P, nDays: Object.keys(days).length, files: fs.length };
     });
   }
+  /* v8（Paul 11/29）PSJHR 出勤檔還沒涵蓋那天 → 改用 BEST 指紋原始打卡（ERP，工廠電腦每天自動上傳，當月逐人逐日） */
+  var RP_URL = 'https://script.google.com/macros/s/AKfycbya4jZG7YixRmumt9vKA-5Cv92jP8fi_o4toiU-8J2exQCYBhBsLOtN4kX9hoKqzp12/exec', RPP = null;
+  function rawpunch() { return RPP || (RPP = fetch(RP_URL + '?action=pull&tool=rawpunch&meta=1', { redirect: 'follow' }).then(function (r) { return r.json(); }).then(function (j) { var d = (j && j.data && j.data.data) || {}; return (d.records || [])[0] || null; }).catch(function () { return null; })); }
+  function presentBest(from, to) {
+    return rawpunch().then(function (D) {
+      var P = {}, days = {}; if (!D || !D.yymm) return { P: P, nDays: 0, files: 0 };
+      var ym = D.yymm.slice(0, 4) + '-' + D.yymm.slice(4, 6), z = function (x) { return String(x || '').replace(/^0+/, ''); }, idx = {};
+      Object.keys(EMP).forEach(function (k) { idx[z(k)] = k; });
+      (D.att || []).forEach(function (a) { var dt = ym + '-' + String(a.d).padStart(2, '0'); if (dt < from || dt > to || !(a.i || a.o)) return; var no = idx[z(a.id)] || String(a.id);
+        var p = P[no] || (P[no] = { days: {}, tin: a.i, tout: a.o, hrs: 0 }); p.days[dt] = 1; p.hrs += +a.rh || 0; days[dt] = 1; if (from === to) { p.tin = a.i; p.tout = a.o; } });
+      Object.keys(P).forEach(function (k) { P[k].n = Object.keys(P[k].days).length; });
+      return { P: P, nDays: Object.keys(days).length, files: 1, best: true, bestMonth: ym };
+    });
+  }
   /* 主計算：回傳各類別的人（已排序） */
   function staff(o) {
     return load().then(function (ok) {
       if (!ok) return { ok: false };
-      return present(o.from, o.to).then(function (pr) {
-        var line = lineOf(o.line), last = FILES.reduce(function (m, f) { var e = f.range[1] || f.range[0]; return e > m ? e : m; }, ''), out = { ok: true, line: line, from: o.from, to: o.to, nDays: pr.nDays, files: pr.files, cats: {}, last: last };
+      return present(o.from, o.to).then(function (pr) { return pr.nDays ? pr : presentBest(o.from, o.to).then(function (b) { return b.nDays ? b : pr; }); }).then(function (pr) {
+        var line = lineOf(o.line), last = FILES.reduce(function (m, f) { var e = f.range[1] || f.range[0]; return e > m ? e : m; }, ''), out = { ok: true, line: line, from: o.from, to: o.to, nDays: pr.nDays, files: pr.files, cats: {}, last: last, best: !!pr.best };
         Object.keys(pr.P).forEach(function (no) {
           var e = EMP[no] || { no: no, name: '', grp: '', pos: '' }, c = catOf(e.grp || e.sec, e.pos); if (c === 'other' && e.sec) c = catOf(e.sec, e.pos);
           if (c === 'line') { if (!line || (lineOf(e.grp) || lineOf(e.sec)) !== line) { if (line) return; } }
@@ -156,6 +170,8 @@
       (r.line ? '<div class="pl-n"><i>🧵 ' + E(r.line) + ' ' + E(L('出勤人數', 'present')) + '</i><b>' + lineN + '</b></div><div class="pl-n"><i>👤 ' + E(L('其中車工', 'Sewing operators')) + '</i><b>' + sewOp + '</b></div>' : '') +
       (o.ops != null ? '<div class="pl-n"><i>🏭 ' + E(L('生產報表的人數', 'Operators in production report')) + '</i><b>' + E(o.ops) + '</b></div>' : '') +
       '<div class="pl-n"><i>📅 ' + E(L('有出勤資料的天數', 'Days with attendance')) + '</i><b>' + r.nDays + '</b></div></div>';
+    if (r.best) h += '<div class="pl-note" style="margin:0 0 6px;color:#b45309">🖐️ ' + E(L('這天 PSJHR 出勤檔還沒匯入，改用 BEST 指紋原始打卡（ERP，每天自動上傳）', 'PSJHR attendance not imported for this day — using BEST fingerprint punches (ERP)')) + '</div>';
+    if (o.report != null && o.report !== '' && r.line) { var nl = (r.cats.line || []).length, rp = +String(o.report).replace(/[^\d.]/g, ''); if (rp) h += '<div class="pl-note" style="margin:0 0 6px;font-weight:700;color:' + (Math.abs(rp - nl) > Math.max(2, rp * 0.1) ? '#b91c1c' : '#047857') + '">📋 ' + E(L('日報人數 ', 'Report headcount ')) + rp + ' ↔ ' + (r.best ? '🖐️ ' : '📄 ') + E(L('打卡 ', 'punched ')) + nl + (Math.abs(rp - nl) > Math.max(2, rp * 0.1) ? E(L('（差很多：日報、支援或打卡要查）', ' (big gap — check report, support or punches)')) : ' ✓') + '</div>'; }
     h += '<div class="pl-note" style="margin:0 0 8px">' + E(L('人數＝這段時間有刷卡上班的人（PSJHR）。點一條直接跳到那一群人，往下滑會一路接下去。', 'Headcount = people who clocked in during this period (PSJHR). Tap a bar to jump; keep scrolling to go through all.')) + '</div>';
     have.forEach(function (c) { var n = r.cats[c].length, C = CATS[c]; h += '<button type="button" class="pl-bar" data-go="' + c + '"><span>' + C[0] + ' ' + E(c === 'line' && r.line ? r.line : L(C[1], C[2])) + '</span><span class="t"><i style="width:' + Math.max(3, Math.round(n / mx * 100)) + '%"></i></span><span class="v">' + n + ' ' + E(L('人', 'ppl')) + '</span></button>'; });
     if (!have.length) { h += '<div class="pl-note">' + E(L('這段時間 PSJHR 還沒有出勤資料', 'No PSJHR attendance for this period yet')) + (r.last ? E(L('（PSJHR 出勤目前匯入到 ', ' (PSJHR attendance is imported up to ') + r.last + L('）', ')')) : '') + '。</div>';
