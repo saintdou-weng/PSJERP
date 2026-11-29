@@ -34,7 +34,7 @@
   function lineOf(s) { var t = String(s || '').toUpperCase().replace(/\s+/g, ''); var m = t.match(/^(?:SEWING)?(?:LINE|L)0*(\d{1,2})$/) || t.match(/(?:^|[^A-Z])(?:LINE|L)0*(\d{1,2})(?!\d)/) || t.match(/第0*(\d{1,2})(?:線|組)/); return m && +m[1] >= 1 && +m[1] <= 20 ? 'LINE' + (+m[1]) : ''; }
   /* 組別 → 類別 */
   /* PSJHR 員工頁備註寫的負責線別：L1,3,5、L1-L4、Line 2（品管、機修只排到寫了的那幾組） */
-  function noteLines(t) { var out = {}, U = String(t || '').toUpperCase(); U.replace(/(?:(?<![A-Z])(?:LINE|L)|第)\s*0*(\d{1,2})(?:\s*[-~～至到]\s*(?:LINE|L)?\s*0*(\d{1,2}))?((?:\s*[,，、\/&+和]\s*(?:LINE|L)?\s*0*\d{1,2}(?:\s*[-~～]\s*\d{1,2})?)*)/g, function (m, a, b, rest) { var add = function (x, y) { x = +x; y = +(y || x); if (x > y) { var t2 = x; x = y; y = t2; } for (var i = x; i <= y && i <= 20; i++) if (i >= 1) out['LINE' + i] = 1; }; add(a, b); String(rest || '').replace(/0*(\d{1,2})(?:\s*[-~～]\s*0*(\d{1,2}))?/g, function (mm, c, d2) { add(c, d2); return mm; }); return m; }); return out; }
+  function noteLines(t) { var out = {}, U = String(t || '').replace(/[០-៩]/g, function (c) { return '០១២៣៤៥៦៧៨៩'.indexOf(c); }).replace(/ខ្សែ(?:ទី)?\s*/g, 'L').replace(/ក្រុម(?:ទី)?\s*(?=\d)/g, 'L').toUpperCase(); U.replace(/(?:(?<![A-Z])(?:LINE|L)|第)\s*0*(\d{1,2})(?:\s*[-~～至到]\s*(?:LINE|L)?\s*0*(\d{1,2}))?((?:\s*[,，、\/&+和]\s*(?:LINE|L)?\s*0*\d{1,2}(?:\s*[-~～]\s*\d{1,2})?)*)/g, function (m, a, b, rest) { var add = function (x, y) { x = +x; y = +(y || x); if (x > y) { var t2 = x; x = y; y = t2; } for (var i = x; i <= y && i <= 20; i++) if (i >= 1) out['LINE' + i] = 1; }; add(a, b); String(rest || '').replace(/0*(\d{1,2})(?:\s*[-~～]\s*0*(\d{1,2}))?/g, function (mm, c, d2) { add(c, d2); return mm; }); return m; }); return out; }
   function catOf(grp, pos) {
     var G = String(grp || '').toUpperCase(), P = String(pos || '');
     if (/^(?:SEWING)?(?:LINE|L)0*\d{1,2}$/.test(G.replace(/\s+/g, ''))) return 'line';
@@ -106,7 +106,7 @@
           var e = EMP[no] || { no: no, name: '', grp: '', pos: '' }, c = catOf(e.grp || e.sec, e.pos); if (c === 'other' && e.sec) c = catOf(e.sec, e.pos);
           if (c === 'line') { if (!line || (lineOf(e.grp) || lineOf(e.sec)) !== line) { if (line) return; } }
           if (c === 'other') return;
-          if (line && (c === 'qc' || c === 'sup')) { var mine = (e.nl && e.nl[line]) || (lineOf(e.grp) || lineOf(e.sec)) === line; if (!mine) { out.skip[c] = (out.skip[c] || 0) + 1; return; } }
+          if (line && (c === 'qc' || c === 'sup')) { var gl = lineOf(e.grp) || lineOf(e.sec), mine = gl ? gl === line : !!(e.nl && e.nl[line]); /* 組別優先，組別沒寫線別才看備註 */ if (!mine) { out.skip[c] = (out.skip[c] || 0) + 1; return; } }
           (out.cats[c] = out.cats[c] || []).push({ e: e, p: pr.P[no] });
         });
         Object.keys(out.cats).forEach(function (c) { out.cats[c].sort(function (a, b) { return String(a.e.pos).localeCompare(String(b.e.pos)) || String(a.e.grp).localeCompare(String(b.e.grp)) || a.e.no.localeCompare(b.e.no, undefined, { numeric: true }); }); });
