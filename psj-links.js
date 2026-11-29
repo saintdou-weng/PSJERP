@@ -197,6 +197,13 @@
       var sb = bd.querySelector('.pl-secs'); SECS.forEach(function (fn) { try { var r = fn(e); if (r && r.then) r.then(function (x) { if (x) sb.insertAdjacentHTML('beforeend', '<div class="pl-card">' + x + '</div>'); }); else if (r) sb.insertAdjacentHTML('beforeend', '<div class="pl-card">' + r + '</div>'); } catch (_) {} });
     });
   }
+  /* 用工號或姓名（中／英，空白不計）找 PSJHR 員工；同名多人就不猜 */
+  function findEmp(qs) { return load().then(function (ok) { if (!ok || !EMP) return null; qs = [].concat(qs || []).map(function (q) { return String(q || '').trim(); }).filter(Boolean);
+    for (var i = 0; i < qs.length; i++) { var q = qs[i]; if (EMP[q]) return q; if (EMP[q.replace(/^0+/, '')]) return q.replace(/^0+/, ''); }
+    var N = function (x) { return String(x || '').replace(/\s+/g, '').toUpperCase(); };
+    for (var j = 0; j < qs.length; j++) { var n = N(qs[j]); if (n.length < 3) continue; var hit = Object.keys(EMP).filter(function (k) { return N(EMP[k].name) === n || N(EMP[k].en) === n; }); if (hit.length === 1) return hit[0]; }
+    return null; }); }
+  function photoOf(no) { return get('photo|' + no).then(function (d) { var u = d && (d.data || d.url || (typeof d === 'string' ? d : '')); return u && /^(data:|https?:|blob:)/.test(u) ? u : ''; }, function () { return ''; }); }
   /* 自動連結：表格欄位標題是 工號／員工／姓名／Emp No／Name 的格子，對到 PSJHR 員工 → 可點開員工卡 */
   var ALT = 0;
   function autolink(root) {
@@ -287,5 +294,5 @@
   }
   var REG = {};
   doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-psjl]'); if (!b) return; var o = REG[b.getAttribute('data-psjl')]; if (o) { e.preventDefault(); e.stopPropagation(); css(); open(o); } }, true);
-  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 12, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
+  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 14, findEmp: findEmp, photoOf: photoOf, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
 })(window);
