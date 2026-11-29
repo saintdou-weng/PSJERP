@@ -33,6 +33,8 @@
   }
   function lineOf(s) { var t = String(s || '').toUpperCase().replace(/\s+/g, ''); var m = t.match(/^(?:SEWING)?(?:LINE|L)0*(\d{1,2})$/) || t.match(/(?:^|[^A-Z])(?:LINE|L)0*(\d{1,2})(?!\d)/) || t.match(/第0*(\d{1,2})(?:線|組)/); return m && +m[1] >= 1 && +m[1] <= 20 ? 'LINE' + (+m[1]) : ''; }
   /* 組別 → 類別 */
+  /* PSJHR 員工頁備註寫的負責線別：L1,3,5、L1-L4、Line 2（品管、機修只排到寫了的那幾組） */
+  function noteLines(t) { var out = {}, U = String(t || '').toUpperCase(); U.replace(/(?:(?<![A-Z])(?:LINE|L)|第)\s*0*(\d{1,2})(?:\s*[-~～至到]\s*(?:LINE|L)?\s*0*(\d{1,2}))?((?:\s*[,，、\/&+和]\s*(?:LINE|L)?\s*0*\d{1,2}(?:\s*[-~～]\s*\d{1,2})?)*)/g, function (m, a, b, rest) { var add = function (x, y) { x = +x; y = +(y || x); if (x > y) { var t2 = x; x = y; y = t2; } for (var i = x; i <= y && i <= 20; i++) if (i >= 1) out['LINE' + i] = 1; }; add(a, b); String(rest || '').replace(/0*(\d{1,2})(?:\s*[-~～]\s*0*(\d{1,2}))?/g, function (mm, c, d2) { add(c, d2); return mm; }); return m; }); return out; }
   function catOf(grp, pos) {
     var G = String(grp || '').toUpperCase(), P = String(pos || '');
     if (/^(?:SEWING)?(?:LINE|L)0*\d{1,2}$/.test(G.replace(/\s+/g, ''))) return 'line';
@@ -52,6 +54,7 @@
       EMP = {};
       (d.empdet || []).forEach(function (r) { if (r && r.emp_no != null) EMP[String(r.emp_no)] = { no: String(r.emp_no), name: r.name || '', en: r.name_en || '', grp: r.group || '', pos: r.position || '', join: r.join_date || '', sex: r.sex || '' }; });
       (d.emp || []).forEach(function (r) { var k = String(r.emp_no); if (!EMP[k]) EMP[k] = { no: k, name: r.name || '', en: r.name_en || '', grp: '', pos: '', join: r.join_date || '' }; else { if (!EMP[k].name) EMP[k].name = r.name || ''; if (!EMP[k].en) EMP[k].en = r.name_en || ''; } });
+      var NT = d.notes || {}; Object.keys(NT).forEach(function (k) { var e = EMP[k] || EMP[String(k).replace(/^0+/, '')]; if (e && NT[k] && NT[k].notes) { e.note = String(NT[k].notes); e.nl = noteLines(e.note); } });
       FILES = (d.hrfiles || []).filter(function (f) { if (f && typeof f.range === 'string') { try { f.range = JSON.parse(f.range); } catch (_) {} } return f && f.rep === 'att' && f.range && f.range[0]; });
       /* PSJHR 員工頁的組別（HRA-PAY：Line 2…）也拿來判斷線別 */
       return get('hp_v1').then(function (hp) { var O = (hp && hp.org && hp.org.rows) || {}; Object.keys(O).forEach(function (k) { var e = EMP[k] || EMP[String(k).replace(/^0+/, '')]; if (e && O[k]) { e.sec = String(O[k].s || ''); if (!e.pos && O[k].p) e.pos = String(O[k].p); } }); return true; }, function () { return true; });
@@ -98,11 +101,12 @@
     return load().then(function (ok) {
       if (!ok) return { ok: false };
       return present(o.from, o.to).then(function (pr) { return pr.nDays ? pr : presentBest(o.from, o.to).then(function (b) { return b.nDays ? b : pr; }); }).then(function (pr) {
-        var line = lineOf(o.line), last = FILES.reduce(function (m, f) { var e = f.range[1] || f.range[0]; return e > m ? e : m; }, ''), out = { ok: true, line: line, from: o.from, to: o.to, nDays: pr.nDays, files: pr.files, cats: {}, last: last, best: !!pr.best };
+        var line = lineOf(o.line), last = FILES.reduce(function (m, f) { var e = f.range[1] || f.range[0]; return e > m ? e : m; }, ''), out = { ok: true, line: line, from: o.from, to: o.to, nDays: pr.nDays, files: pr.files, cats: {}, skip: {}, last: last, best: !!pr.best };
         Object.keys(pr.P).forEach(function (no) {
           var e = EMP[no] || { no: no, name: '', grp: '', pos: '' }, c = catOf(e.grp || e.sec, e.pos); if (c === 'other' && e.sec) c = catOf(e.sec, e.pos);
           if (c === 'line') { if (!line || (lineOf(e.grp) || lineOf(e.sec)) !== line) { if (line) return; } }
           if (c === 'other') return;
+          if (line && (c === 'qc' || c === 'sup')) { var mine = (e.nl && e.nl[line]) || (lineOf(e.grp) || lineOf(e.sec)) === line; if (!mine) { out.skip[c] = (out.skip[c] || 0) + 1; return; } }
           (out.cats[c] = out.cats[c] || []).push({ e: e, p: pr.P[no] });
         });
         Object.keys(out.cats).forEach(function (c) { out.cats[c].sort(function (a, b) { return String(a.e.pos).localeCompare(String(b.e.pos)) || String(a.e.grp).localeCompare(String(b.e.grp)) || a.e.no.localeCompare(b.e.no, undefined, { numeric: true }); }); });
@@ -173,6 +177,7 @@
       (r.line ? '<div class="pl-n"><i>🧵 ' + E(r.line) + ' ' + E(L('出勤人數', 'present')) + '</i><b>' + lineN + '</b></div><div class="pl-n"><i>👤 ' + E(L('其中車工', 'Sewing operators')) + '</i><b>' + sewOp + '</b></div>' : '') +
       (o.ops != null ? '<div class="pl-n"><i>🏭 ' + E(L('生產報表的人數', 'Operators in production report')) + '</i><b>' + E(o.ops) + '</b></div>' : '') +
       '<div class="pl-n"><i>📅 ' + E(L('有出勤資料的天數', 'Days with attendance')) + '</i><b>' + r.nDays + '</b></div></div>';
+    if (r.skip && (r.skip.qc || r.skip.sup)) h += '<div class="pl-note" style="margin:0 0 6px">ℹ️ ' + E(L('品管、機修只列 PSJHR 員工頁「備註」寫了這一組的人（例如備註 L1,3,5）；另有 ', 'QC / mechanics are listed only if their PSJHR note names this line (e.g. L1,3,5); ')) + (r.skip.qc || 0) + E(L(' 位品管、', ' QC, ')) + (r.skip.sup || 0) + E(L(' 位機修／巡線沒寫這組，不列。', ' mechanics/service not assigned here.')) + '</div>';
     if (r.best) h += '<div class="pl-note" style="margin:0 0 6px;color:#b45309">🖐️ ' + E(L('這天 PSJHR 出勤檔還沒匯入，改用 BEST 指紋原始打卡（ERP，每天自動上傳）', 'PSJHR attendance not imported for this day — using BEST fingerprint punches (ERP)')) + '</div>';
     if (o.report != null && o.report !== '' && r.line) { var nl = (r.cats.line || []).length, rp = +String(o.report).replace(/[^\d.]/g, ''); if (rp) h += '<div class="pl-note" style="margin:0 0 6px;font-weight:700;color:' + (Math.abs(rp - nl) > Math.max(2, rp * 0.1) ? '#b91c1c' : '#047857') + '">📋 ' + E(L('日報人數 ', 'Report headcount ')) + rp + ' ↔ ' + (r.best ? '🖐️ ' : '📄 ') + E(L('打卡 ', 'punched ')) + nl + (Math.abs(rp - nl) > Math.max(2, rp * 0.1) ? E(L('（差很多：日報、支援或打卡要查）', ' (big gap — check report, support or punches)')) : ' ✓') + '</div>'; }
     h += '<div class="pl-note" style="margin:0 0 8px">' + E(L('人數＝這段時間有刷卡上班的人（PSJHR）。點一條直接跳到那一群人，往下滑會一路接下去。', 'Headcount = people who clocked in during this period (PSJHR). Tap a bar to jump; keep scrolling to go through all.')) + '</div>';
