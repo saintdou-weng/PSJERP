@@ -46,7 +46,7 @@
     if (lineOf(G)) return 'line';
     return 'other';
   }
-  var CATS = { line: ['🧵', '這條線', 'This line'], qc: ['🔍', '品管 QC', 'QC'], pack: ['📦', '包裝／整燙', 'Packing / pressing'], cut: ['✂️', '裁剪', 'Cutting'], sup: ['🛠', '巡線・車縫主管・機修', 'Line service, supervisors, mechanics'] };
+  var CATS = { match: ['👥', '這一類人員', 'This group'], line: ['🧵', '這條線', 'This line'], qc: ['🔍', '品管 QC', 'QC'], pack: ['📦', '包裝／整燙', 'Packing / pressing'], cut: ['✂️', '裁剪', 'Cutting'], sup: ['🛠', '巡線・車縫主管・機修', 'Line service, supervisors, mechanics'] };
   function load() {
     if (EMP) return Promise.resolve(true);
     return get('db_v1').then(function (d) {
@@ -102,8 +102,11 @@
       if (!ok) return { ok: false };
       return present(o.from, o.to).then(function (pr) { return pr.nDays ? pr : presentBest(o.from, o.to).then(function (b) { return b.nDays ? b : pr; }); }).then(function (pr) {
         var line = lineOf(o.line), last = FILES.reduce(function (m, f) { var e = f.range[1] || f.range[0]; return e > m ? e : m; }, ''), out = { ok: true, line: line, from: o.from, to: o.to, nDays: pr.nDays, files: pr.files, cats: {}, skip: {}, last: last, best: !!pr.best };
+        var MRE = null; try { if (o.match) MRE = new RegExp(o.match, 'i'); } catch (_) {}
         Object.keys(pr.P).forEach(function (no) {
-          var e = EMP[no] || { no: no, name: '', grp: '', pos: '' }, c = catOf(e.grp || e.sec, e.pos); if (c === 'other' && e.sec) c = catOf(e.sec, e.pos);
+          var e = EMP[no] || { no: no, name: '', grp: '', pos: '' };
+          if (MRE) { if (MRE.test([e.grp, e.sec, e.pos].join(' '))) (out.cats.match = out.cats.match || []).push({ e: e, p: pr.P[no] }); return; }
+          var c = catOf(e.grp || e.sec, e.pos); if (c === 'other' && e.sec) c = catOf(e.sec, e.pos);
           if (c === 'line') { if (!line || (lineOf(e.grp) || lineOf(e.sec)) !== line) { if (line) return; } }
           if (c === 'other') return;
           if (line && (c === 'qc' || c === 'sup')) { var gl = lineOf(e.grp) || lineOf(e.sec), mine = gl ? gl === line : !!(e.nl && e.nl[line]); /* 組別優先，組別沒寫線別才看備註 */ if (!mine) { out.skip[c] = (out.skip[c] || 0) + 1; return; } }
@@ -151,6 +154,7 @@
     el.addEventListener('click', function (e) {
       if (e.target === el || e.target.closest('.pl-x')) { el.classList.remove('on'); return; }
       var j = e.target.closest('[data-jump]'); if (j && LAST) { var d = j.getAttribute('data-jump'); open({ line: LAST.line, from: d, to: d, ops: null }); return; }
+      var es = e.target.closest('[data-esib]'); if (es) { empCard(es.getAttribute('data-esib')); return; }
       var pe = e.target.closest('[data-emp]'); if (pe) { openEmp(pe.getAttribute('data-emp'), [].slice.call(el.querySelectorAll('[data-emp]')).map(function (x) { return x.getAttribute('data-emp'); })); return; }
       var b = e.target.closest('[data-go]'); if (b) { var t = el.querySelector('#pl-' + b.getAttribute('data-go')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     });
@@ -160,8 +164,53 @@
   /* v4（Paul 11/29）點員工 → 生產平台的員工卡（照片、效率、多能工、出勤圖，可再點線別／款式／同事，形成循環） */
   function openEmp(no, sib) {
     try { var w = [g, g.parent, g.top]; for (var i = 0; i < w.length; i++) { if (w[i] && typeof w[i].VRTHubOpen === 'function') { if (el) el.classList.remove('on'); w[i].VRTHubOpen('emp', no, sib); return; } } } catch (_) {}
-    g.open('https://saintdou-weng.github.io/vrt-prod/vrt_hub_v1.html#open=' + encodeURIComponent('emp|' + no), '_blank');
+    empCard(no, sib);
   }
+  /* v12（Paul 11/29）各平台共用的員工卡：照片（點了放大）、部門／組別／職稱、狀態、年資、備註（負責線別／區域）、近 30 天出勤圖、同組同事（點了互相切換＝循環）、
+     連到生產平台完整員工卡與 PSJHR；各平台可用 PSJLinks.addSection(fn) 加自己的段落（宿舍、清潔區域、培訓…） */
+  var SECS = [], ESIB = [];
+  function addSection(fn) { if (typeof fn === 'function') SECS.push(fn); }
+  function d30(to) { var a = []; var t = new Date((to || new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) + 'T00:00:00Z'); for (var i = 29; i >= 0; i--) a.push(new Date(t.getTime() - i * 864e5).toISOString().slice(0, 10)); return a; }
+  function empCard(no, sib) {
+    no = String(no); if (sib && sib.length) ESIB = sib.map(String); else if (ESIB.indexOf(no) < 0) ESIB = [no];
+    ensure(); fitVisible(); el.classList.add('on'); var bd = el.querySelector('.pl-bd'); bd.innerHTML = '<div class="pl-card">⏳</div>'; bd.scrollTop = 0;
+    load().then(function (ok) {
+      var e = EMP && (EMP[no] || EMP[no.replace(/^0+/, '')]) || { no: no, name: '', grp: '', pos: '' }; var i = ESIB.indexOf(no);
+      el.querySelector('.pl-tt').innerHTML = (i > 0 ? '<button class="pl-x" data-esib="' + E(ESIB[i - 1]) + '" style="margin-right:6px">◀</button>' : '') + E(e.name || e.en || no) + (i >= 0 && ESIB.length > 1 ? ' <small style="display:inline;color:#64748b">' + (i + 1) + ' / ' + ESIB.length + '</small>' : '') + (i >= 0 && i < ESIB.length - 1 ? '<button class="pl-x" data-esib="' + E(ESIB[i + 1]) + '" style="margin-left:6px">▶</button>' : '');
+      el.querySelector('.pl-sub').textContent = no + ' · ' + [e.sec || e.grp, e.pos].filter(Boolean).join(' · ');
+      var mates = Object.keys(EMP || {}).map(function (k) { return EMP[k]; }).filter(function (x) { return x.no !== e.no && (x.sec || x.grp) && (x.sec || x.grp) === (e.sec || e.grp); }).slice(0, 80);
+      var nl = e.nl ? Object.keys(e.nl).map(function (x) { return x.replace('LINE', 'L'); }) : [];
+      var h = '<div class="pl-card"><div style="display:flex;gap:12px;align-items:flex-start"><div class="pl-ph pl-big" data-ph="' + E(e.no) + '" style="width:104px;height:130px;font-size:34px;cursor:zoom-in">👤</div><div style="flex:1;min-width:0;line-height:1.7">' +
+        '<div><b style="font-size:17px">' + E(e.name || '—') + '</b> ' + (e.en ? '<span style="color:#64748b">' + E(e.en) + '</span>' : '') + '</div>' +
+        '<div>🆔 ' + E(e.no) + (e.sex ? ' · ' + E(e.sex) : '') + '</div><div>🏷️ ' + E([e.sec || e.grp, e.pos].filter(Boolean).join(' · ') || '—') + (e.sec && e.grp && e.sec !== e.grp ? ' <small style="color:#64748b">（BEST ' + E(e.grp) + '）</small>' : '') + '</div>' +
+        (e.join ? '<div>📅 ' + E(L('到職 ', 'Joined ')) + E(String(e.join).slice(0, 10)) + '</div>' : '') +
+        (e.note ? '<div>🗒️ ' + E(L('備註：', 'Note: ')) + E(e.note) + (nl.length ? ' <b>→ ' + E(nl.join(', ')) + '</b>' : '') + '</div>' : '') + '</div></div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"><a class="pl-x" style="width:auto;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="https://saintdou-weng.github.io/vrt-prod/vrt_hub_v1.html#open=' + encodeURIComponent('emp|' + e.no) + '">🧵 ' + E(L('生產員工卡（效率、線別、款式）', 'Production card')) + '</a><a class="pl-x" style="width:auto;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="https://saintdou-weng.github.io/psjhr/#empno-' + encodeURIComponent(e.no) + '">👤 PSJHR</a></div></div>' +
+        '<div class="pl-card"><b>📅 ' + E(L('近 30 天出勤', 'Attendance, last 30 days')) + '</b><div class="pl-att">⏳</div></div>' +
+        '<div class="pl-secs"></div>' +
+        (mates.length ? '<div class="pl-card"><b>👥 ' + E(L('同組同事 ', 'Same group ')) + mates.length + '</b><div style="line-height:2.1;margin-top:6px">' + mates.map(function (x) { return '<a href="javascript:void 0" data-emp="' + E(x.no) + '" style="margin-right:10px">' + E(x.name || x.en || x.no) + '</a>'; }).join('') + '</div></div>' : '');
+      bd.innerHTML = h; var ph = bd.querySelector('.pl-big'); photo(e.no, ph); ph.onclick = function () { var u = (ph.style.backgroundImage || '').replace(/^url\(["']?|["']?\)$/g, ''); if (!u) return; var o = doc.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center'; o.innerHTML = '<img src="' + u + '" style="max-width:94vw;max-height:90vh;border-radius:14px">'; o.onclick = function () { o.remove(); }; doc.body.appendChild(o); };
+      var days = d30(); present(days[0], days[days.length - 1]).then(function (pr) { return pr.nDays ? pr : presentBest(days[0], days[days.length - 1]); }).then(function (pr) {
+        var p = pr.P[e.no] || pr.P[e.no.replace(/^0+/, '')], set = p ? p.days : {}, n = Object.keys(set).length; var box = bd.querySelector('.pl-att'); if (!box) return;
+        box.innerHTML = '<div style="display:flex;gap:2px;align-items:flex-end;height:46px;margin:8px 0 4px">' + days.map(function (d) { return '<i title="' + d + '" style="flex:1;height:' + (set[d] ? 100 : 12) + '%;background:' + (set[d] ? '#22c55e' : '#e2e8f0') + ';border-radius:3px"></i>'; }).join('') + '</div><div style="font-size:12px;color:#64748b">' + E(L('有出勤 ', 'Present ')) + n + ' / ' + pr.nDays + E(L(' 天（有資料的日子）', ' days with data')) + (pr.best ? ' · 🖐️ BEST' : '') + '</div>';
+      });
+      var sb = bd.querySelector('.pl-secs'); SECS.forEach(function (fn) { try { var r = fn(e); if (r && r.then) r.then(function (x) { if (x) sb.insertAdjacentHTML('beforeend', '<div class="pl-card">' + x + '</div>'); }); else if (r) sb.insertAdjacentHTML('beforeend', '<div class="pl-card">' + r + '</div>'); } catch (_) {} });
+    });
+  }
+  /* 自動連結：表格欄位標題是 工號／員工／姓名／Emp No／Name 的格子，對到 PSJHR 員工 → 可點開員工卡 */
+  var ALT = 0;
+  function autolink(root) {
+    root = root || doc; if (/\/(psjhr|ac-hra-pay|ac-hra-portal)\//i.test(location.pathname)) return; /* 這幾個平台有自己的員工卡 */ load().then(function (ok) { if (!ok || !EMP) return; var byName = {};
+      Object.keys(EMP).forEach(function (k) { var x = EMP[k]; [x.name, x.en].forEach(function (n) { n = String(n || '').replace(/\s+/g, '').toUpperCase(); if (n.length >= 3) byName[n] = byName[n] === undefined ? x.no : null; }); });
+      [].forEach.call(root.querySelectorAll('table'), function (t) { var hs = [].map.call((t.tHead || t).querySelectorAll('tr:first-child th, tr:first-child td'), function (c) { return String(c.textContent || ''); });
+        var cols = []; hs.forEach(function (h, i) { if (/工號|員工編號|Emp\.?\s*No|EMP_?NO|ID\b|លេខ|姓名|員工|Name|ឈ្មោះ/i.test(h) && !/客戶|款|PO|料|機|Customer|Style/i.test(h)) cols.push(i); }); if (!cols.length) return;
+        [].forEach.call(t.tBodies.length ? t.tBodies[0].rows : [], function (r) { cols.forEach(function (ci) { var c = r.cells[ci]; if (!c || c.querySelector('a,button,input,select,[data-emp]')) return; var v = String(c.textContent || '').trim(); if (!v || v.length > 60) return;
+          var no = EMP[v] ? v : EMP[v.replace(/^0+/, '')] ? v.replace(/^0+/, '') : byName[v.replace(/\s+/g, '').toUpperCase()] || ''; if (!no) return;
+          c.setAttribute('data-emp', no); c.style.cursor = 'pointer'; c.style.textDecoration = 'underline dotted'; c.title = L('點了看員工卡', 'Open employee card'); }); }); });
+    });
+  }
+  doc.addEventListener('click', function (ev) { var c = ev.target.closest && ev.target.closest('td[data-emp],span[data-emp].psj-emp'); if (!c) return; if (el && el.contains(c)) return; ev.preventDefault(); ev.stopPropagation(); var t = c.closest('table'); empCard(c.getAttribute('data-emp'), t ? [].map.call(t.querySelectorAll('td[data-emp]'), function (x) { return x.getAttribute('data-emp'); }) : null); }, true);
+  try { var mo = new MutationObserver(function () { clearTimeout(ALT); ALT = setTimeout(function () { autolink(doc); }, 900); }); if (doc.body) mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(function () { autolink(doc); }, 1500); } catch (_) {}
   /* 照片顏色要正：算這張照片上面疊了幾層 invert（深色主題反相、外層 iframe 反相…），奇數層就自己再反一次 */
   function invCount(n, w) { var c = 0; try { while (n && n.nodeType === 1) { var f = w.getComputedStyle(n).filter || ''; if (/invert\(\s*(1|100%)/.test(f)) c++; n = n.parentElement; } } catch (_) {} return c; }
   function fixPhoto(node) { try { node.style.filter = 'none'; var c = invCount(node.parentElement, g), w = g; while (w !== w.parent) { var fe = w.frameElement; if (!fe) break; c += invCount(fe, w.parent); w = w.parent; } node.style.filter = c % 2 ? 'invert(1) hue-rotate(180deg)' : 'none'; } catch (_) {} }
@@ -169,8 +218,9 @@
   function period(o) { return o.from === o.to ? o.from : o.from + ' ～ ' + o.to; }
   function render(o, r, B) {
     B = B || el.querySelector('.pl-bd');
+    if (o.label) CATS.match = ['👥', o.label, o.label];
     if (!r.ok) { B.innerHTML = '<div class="pl-card">⚠️ ' + E(L('這台裝置還沒有 PSJHR 的資料。請先在這台裝置開一次 PSJHR（員工、出勤會自動下載），再回來點。', 'No PSJHR data on this device yet. Open PSJHR once on this device, then try again.', 'សូមបើក PSJHR ម្តងសិន')) + '</div>'; return; }
-    var order = ['line', 'qc', 'pack', 'cut', 'sup'], have = order.filter(function (c) { return (r.cats[c] || []).length; });
+    var order = ['match', 'line', 'qc', 'pack', 'cut', 'sup'], have = order.filter(function (c) { return (r.cats[c] || []).length; });
     var single = o.from === o.to, mx = Math.max.apply(null, have.map(function (c) { return r.cats[c].length; }).concat([1]));
     var lineN = (r.cats.line || []).length, sewOp = (r.cats.line || []).filter(function (x) { return /sewing operator/i.test(x.e.pos); }).length;
     var h = '<div class="pl-card"><div class="pl-nums">' +
@@ -237,5 +287,5 @@
   }
   var REG = {};
   doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-psjl]'); if (!b) return; var o = REG[b.getAttribute('data-psjl')]; if (o) { e.preventDefault(); e.stopPropagation(); css(); open(o); } }, true);
-  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 6, openEmp: openEmp, mount: mount };
+  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 12, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
 })(window);
