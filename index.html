@@ -6852,4 +6852,32 @@ init();
 <script src="abnormal-manager.js?v=20261201.2"></script>
 <script src="abnormal-inbox-core.js?v=20261201.1"></script>
 <script src="abnormal-inbox.js?v=20261201.1"></script>
+<!-- 2026-12-01 Paul：左側選單、調色盤有時按了卡住回不去 → 一律有遮罩（點外面就關）、✕ 關閉鈕、Esc、往左滑關；選完顏色自動關 -->
+<style id="psj-uifix-1201">
+#railScrim{position:fixed;inset:0;background:rgba(10,16,22,.38);z-index:54}
+.rail .rail-x{display:none}
+@media (max-width:760px){.rail.open .rail-x{display:flex;position:sticky;top:0;margin:-6px 8px 6px auto;width:40px;height:40px;align-items:center;justify-content:center;border-radius:12px;border:1px solid var(--line,#e2e8f0);background:var(--surface,#fff);font-size:18px;z-index:2;cursor:pointer}}
+#tintScrim{position:fixed;inset:0;z-index:59;background:rgba(10,16,22,.25)}
+.tint-pop{max-height:80vh;overflow:auto}
+.tint-pop .tint-x{position:absolute;top:6px;right:8px;width:36px;height:36px;border-radius:10px;border:1px solid var(--line,#e2e8f0);background:var(--surface,#fff);font-size:16px;cursor:pointer}
+</style>
+<script id="psj-uifix-1201-js">
+(function(){
+  function $(s){return document.querySelector(s)}
+  function railClose(){var r=$('#rail');if(r)r.classList.remove('open');var s=$('#railScrim');if(s)s.remove()}
+  function tintClose(){var p=$('#tintPop');if(p)p.remove();var s=$('#tintScrim');if(s)s.remove()}
+  function railSync(){var r=$('#rail');if(!r)return;if(!r.querySelector('.rail-x')){var b=document.createElement('button');b.type='button';b.className='rail-x';b.setAttribute('aria-label','close');b.textContent='✕';b.onclick=function(e){e.stopPropagation();railClose()};r.insertBefore(b,r.firstChild)}
+    var open=r.classList.contains('open')&&matchMedia('(max-width:760px)').matches,s=$('#railScrim');
+    if(open&&!s){s=document.createElement('div');s.id='railScrim';s.onclick=railClose;document.body.appendChild(s)}else if(!open&&s)s.remove()}
+  function tintSync(){var p=$('#tintPop'),s=$('#tintScrim');if(p){p.style.position='fixed';if(!p.querySelector('.tint-x')){var b=document.createElement('button');b.type='button';b.className='tint-x';b.textContent='✕';b.onclick=function(e){e.stopPropagation();tintClose()};p.appendChild(b)}
+      if(!s){s=document.createElement('div');s.id='tintScrim';s.onclick=tintClose;document.body.appendChild(s)}}else if(s)s.remove()}
+  function boot(){var r=$('#rail');if(r)new MutationObserver(railSync).observe(r,{attributes:true,attributeFilter:['class']});railSync();
+    new MutationObserver(function(){tintSync();if(!$('#rail')||!$('#rail').classList.contains('open')){var s=$('#railScrim');if(s)s.remove()}}).observe(document.body,{childList:true});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){railClose();tintClose()}});
+    var x0=null;document.addEventListener('touchstart',function(e){var r=$('#rail');x0=r&&r.classList.contains('open')&&r.contains(e.target)?e.touches[0].clientX:null},{passive:true});
+    document.addEventListener('touchend',function(e){if(x0!=null&&e.changedTouches[0].clientX-x0<-60)railClose();x0=null},{passive:true});
+    var st=window.setTint;if(typeof st==='function'&&!st.__x){window.setTint=function(){var r=st.apply(this,arguments);setTimeout(tintClose,50);return r};window.setTint.__x=1}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,300)});else setTimeout(boot,300);
+})();
+</script>
 </body></html>
