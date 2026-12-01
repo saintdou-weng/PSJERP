@@ -109,6 +109,9 @@
           var c = catOf(e.grp || e.sec, e.pos); if (c === 'other' && e.sec) c = catOf(e.sec, e.pos);
           if (c === 'line') { if (!line || (lineOf(e.grp) || lineOf(e.sec)) !== line) { if (line) return; } }
           if (c === 'other') return;
+          /* 2026-12-02 Paul：選了某一組時不列裁剪、馬克、包裝；品管頁只列品管 */
+          if (line && (c === 'pack' || c === 'cut')) return;
+          if (o.only && c !== o.only) return;
           if (line && (c === 'qc' || c === 'sup')) { var gl = lineOf(e.grp) || lineOf(e.sec), mine = gl ? gl === line : !!(e.nl && e.nl[line]); /* 組別優先，組別沒寫線別才看備註 */ if (!mine) { out.skip[c] = (out.skip[c] || 0) + 1; return; } }
           (out.cats[c] = out.cats[c] || []).push({ e: e, p: pr.P[no] });
         });
@@ -294,5 +297,5 @@
   }
   var REG = {};
   doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-psjl]'); if (!b) return; var o = REG[b.getAttribute('data-psjl')]; if (o) { e.preventDefault(); e.stopPropagation(); css(); open(o); } }, true);
-  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 14, findEmp: findEmp, photoOf: photoOf, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
+  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 15, findEmp: findEmp, photoOf: photoOf, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
 })(window);
