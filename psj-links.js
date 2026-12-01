@@ -112,7 +112,7 @@
           /* 2026-12-02 Paul：選了某一組時不列裁剪、馬克、包裝；品管頁只列品管 */
           if (line && (c === 'pack' || c === 'cut')) return;
           if (o.only && c !== o.only) return;
-          if (line && (c === 'qc' || c === 'sup')) { var gl = lineOf(e.grp) || lineOf(e.sec), mine = gl ? gl === line : !!(e.nl && e.nl[line]); /* 組別優先，組別沒寫線別才看備註 */ if (!mine) { out.skip[c] = (out.skip[c] || 0) + 1; return; } }
+          if (line && (c === 'qc' || c === 'sup')) { var gl = lineOf(e.grp) || lineOf(e.sec), VP = g.VRTPeople, ml = VP && VP.linesFor ? VP.linesFor(no, o.to) : null, mine = gl ? gl === line : (ml && ml.length ? ml.map(lineOf).indexOf(line) >= 0 : !!(e.nl && e.nl[line])); /* 2026-12-02：也看「部門人員效率／MECH LINES」指定的負責組別 */ /* 組別優先，組別沒寫線別才看備註 */ if (!mine) { out.skip[c] = (out.skip[c] || 0) + 1; return; } }
           (out.cats[c] = out.cats[c] || []).push({ e: e, p: pr.P[no] });
         });
         Object.keys(out.cats).forEach(function (c) { out.cats[c].sort(function (a, b) { return String(a.e.pos).localeCompare(String(b.e.pos)) || String(a.e.grp).localeCompare(String(b.e.grp)) || a.e.no.localeCompare(b.e.no, undefined, { numeric: true }); }); });
@@ -297,5 +297,5 @@
   }
   var REG = {};
   doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-psjl]'); if (!b) return; var o = REG[b.getAttribute('data-psjl')]; if (o) { e.preventDefault(); e.stopPropagation(); css(); open(o); } }, true);
-  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 15, findEmp: findEmp, photoOf: photoOf, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
+  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 16, findEmp: findEmp, photoOf: photoOf, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
 })(window);
