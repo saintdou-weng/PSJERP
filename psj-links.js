@@ -112,9 +112,12 @@
           /* 2026-12-02 Paul：選了某一組時不列裁剪、馬克、包裝；品管頁只列品管 */
           if (line && (c === 'pack' || c === 'cut')) return;
           if (o.only && c !== o.only) return;
-          if (line && (c === 'qc' || c === 'sup')) { var gl = lineOf(e.grp) || lineOf(e.sec), VP = g.VRTPeople, ml = VP && VP.linesFor ? VP.linesFor(no, o.to) : null, mine = gl ? gl === line : (ml && ml.length ? ml.map(lineOf).indexOf(line) >= 0 : !!(e.nl && e.nl[line])); /* 2026-12-02：也看「部門人員效率／MECH LINES」指定的負責組別 */ /* 組別優先，組別沒寫線別才看備註 */ if (!mine) { out.skip[c] = (out.skip[c] || 0) + 1; return; } }
+          if (line && (c === 'qc' || c === 'sup')) { var gl = lineOf(e.grp) || lineOf(e.sec), VP = g.VRTPeople, ml = VP && VP.linesFor ? VP.linesFor(no, o.to) : null, mine = gl ? gl === line : (ml && ml.length ? ml.map(lineOf).indexOf(line) >= 0 : !!(e.nl && e.nl[line])); /* 2026-12-02：也看「部門人員效率／MECH LINES」指定的負責組別 */ /* 組別優先，組別沒寫線別才看備註 */ if (!mine) { if (o.only === c) (out.allOf = out.allOf || []).push({ e: e, p: pr.P[no] }); out.skip[c] = (out.skip[c] || 0) + 1; return; } }
           (out.cats[c] = out.cats[c] || []).push({ e: e, p: pr.P[no] });
         });
+        /* 2026-12-02 Paul：品管頁以前看得到品管人員，現在點不到——還沒指定負責組時，先列全部品管（標示「還沒指定負責組」） */
+        if (o.only && !(out.cats[o.only] || []).length && out.allOf && out.allOf.length) { out.cats[o.only] = out.allOf; out.unassigned = true; }
+        delete out.allOf;
         Object.keys(out.cats).forEach(function (c) { out.cats[c].sort(function (a, b) { return String(a.e.pos).localeCompare(String(b.e.pos)) || String(a.e.grp).localeCompare(String(b.e.grp)) || a.e.no.localeCompare(b.e.no, undefined, { numeric: true }); }); });
         return out;
       });
@@ -237,7 +240,8 @@
       (r.line ? '<div class="pl-n"><i>🧵 ' + E(r.line) + ' ' + E(L('出勤人數', 'present')) + '</i><b>' + lineN + '</b></div><div class="pl-n"><i>👤 ' + E(L('其中車工', 'Sewing operators')) + '</i><b>' + sewOp + '</b></div>' : '') +
       (o.ops != null ? '<div class="pl-n"><i>🏭 ' + E(L('生產報表的人數', 'Operators in production report')) + '</i><b>' + E(o.ops) + '</b></div>' : '') +
       '<div class="pl-n"><i>📅 ' + E(L('有出勤資料的天數', 'Days with attendance')) + '</i><b>' + r.nDays + '</b></div></div>';
-    if (r.skip && (r.skip.qc || r.skip.sup)) h += '<div class="pl-note" style="margin:0 0 6px">ℹ️ ' + E(L('品管、機修只列 PSJHR 員工頁「備註」寫了這一組的人（例如備註 L1,3,5）；另有 ', 'QC / mechanics are listed only if their PSJHR note names this line (e.g. L1,3,5); ')) + (r.skip.qc || 0) + E(L(' 位品管、', ' QC, ')) + (r.skip.sup || 0) + E(L(' 位機修／巡線沒寫這組，不列。', ' mechanics/service not assigned here.')) + '</div>';
+    if (r.unassigned) h += '<div class="pl-note" style="margin:0 0 6px;color:#b45309">⚠️ ' + E(L('還沒有品管指定負責這一組，先列出全部在班的品管。到「📊 部門人員效率」把品管的負責組別填上，這裡就只列負責這組的人。', 'No QC assigned to this line yet — showing all QC on duty. Fill in their lines on the Staff efficiency page.')) + '</div>';
+    else if (r.skip && (r.skip.qc || r.skip.sup)) h += '<div class="pl-note" style="margin:0 0 6px">ℹ️ ' + E(L('品管、機修只列 PSJHR 員工頁「備註」寫了這一組的人（例如備註 L1,3,5）；另有 ', 'QC / mechanics are listed only if their PSJHR note names this line (e.g. L1,3,5); ')) + (r.skip.qc || 0) + E(L(' 位品管、', ' QC, ')) + (r.skip.sup || 0) + E(L(' 位機修／巡線沒寫這組，不列。', ' mechanics/service not assigned here.')) + '</div>';
     if (r.best) h += '<div class="pl-note" style="margin:0 0 6px;color:#b45309">🖐️ ' + E(L('這天 PSJHR 出勤檔還沒匯入，改用 BEST 指紋原始打卡（ERP，每天自動上傳）', 'PSJHR attendance not imported for this day — using BEST fingerprint punches (ERP)')) + '</div>';
     if (o.report != null && o.report !== '' && r.line) { var nl = (r.cats.line || []).length, rp = +String(o.report).replace(/[^\d.]/g, ''); if (rp) h += '<div class="pl-note" style="margin:0 0 6px;font-weight:700;color:' + (Math.abs(rp - nl) > Math.max(2, rp * 0.1) ? '#b91c1c' : '#047857') + '">📋 ' + E(L('日報人數 ', 'Report headcount ')) + rp + ' ↔ ' + (r.best ? '🖐️ ' : '📄 ') + E(L('打卡 ', 'punched ')) + nl + (Math.abs(rp - nl) > Math.max(2, rp * 0.1) ? E(L('（差很多：日報、支援或打卡要查）', ' (big gap — check report, support or punches)')) : ' ✓') + '</div>'; }
     h += '<div class="pl-note" style="margin:0 0 8px">' + E(L('人數＝這段時間有刷卡上班的人（PSJHR）。點一條直接跳到那一群人，往下滑會一路接下去。', 'Headcount = people who clocked in during this period (PSJHR). Tap a bar to jump; keep scrolling to go through all.')) + '</div>';
@@ -297,5 +301,5 @@
   }
   var REG = {};
   doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-psjl]'); if (!b) return; var o = REG[b.getAttribute('data-psjl')]; if (o) { e.preventDefault(); e.stopPropagation(); css(); open(o); } }, true);
-  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 16, findEmp: findEmp, photoOf: photoOf, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
+  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 17, findEmp: findEmp, photoOf: photoOf, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
 })(window);
