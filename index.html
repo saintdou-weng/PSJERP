@@ -3243,10 +3243,11 @@ function exportCSV(k){
 (function(){
  let depth=0; const ov=document.createElement('div'); ov.id='dropOv'; ov.className='drop-ov'; ov.hidden=true; ov.innerHTML=`<div><b>📥 ${tt('放開即可匯入','Release to import')}</b><span>${tt('系統會自己辨識是哪一種 ERP 報表','The system recognises each ERP report')}</span></div>`; document.body.appendChild(ov);
  const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
- document.addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();depth++;ov.hidden=false});
+ const inAbnormalInbox=()=>window.AbnormalInbox&&/abnormal/.test(location.hash)&&S('abnormal').view==='inbox';
+ document.addEventListener('dragenter',e=>{if(!hasFiles(e)||inAbnormalInbox())return;e.preventDefault();depth++;ov.hidden=false});
  document.addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault()});
  document.addEventListener('dragleave',e=>{if(!hasFiles(e))return;depth=Math.max(0,depth-1);if(!depth)ov.hidden=true});
- document.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();depth=0;ov.hidden=true;const fs=e.dataTransfer.files;if(fs&&fs.length)handleFiles(fs)});
+ document.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();depth=0;ov.hidden=true;const fs=e.dataTransfer.files;if(fs&&fs.length){if(inAbnormalInbox())AbnormalInbox.files(fs);else handleFiles(fs)}});
  const st=document.createElement('style'); st.textContent=`.drop-ov{position:fixed;inset:0;z-index:90;background:rgba(31,78,121,.72);display:flex;align-items:center;justify-content:center;pointer-events:none}.drop-ov>div{background:#fff;border:3px dashed #2E75B6;border-radius:16px;padding:28px 36px;display:flex;flex-direction:column;gap:6px;align-items:center;font-size:20px;color:#1F4E79}.drop-ov span{font-size:14px;color:#555}
  table.cover td.ok{background:#E2F0D9}table.cover td.miss{color:#bbb}table.cover th,table.cover td{padding:4px 6px}.need-list{margin:6px 0 12px 18px;line-height:1.8}.drop-mini{margin:8px 0}`; document.head.appendChild(st);
  const pl=document.getElementById('prodLinks'); if(pl){const a=document.createElement('a');a.href='https://saintdou-weng.github.io/ac-hra-portal/';a.target='_blank';a.rel='noopener';a.innerHTML='👥 <span data-i="hra_link"></span> ↗';pl.appendChild(a)}
@@ -6621,7 +6622,7 @@ init();
   <p class="small" style="margin:2px 0 6px">${multi(zhOf(r.latest)||zhOf(r.remarks))}</p>
   ${r.track==='vestis'?vestisBox():''}
   ${erpOf(r.style)}
-  ${H.length?`<div class="sec-h" style="margin-top:8px">${L('進度時間軸','Timeline')}</div><div style="border-left:2px solid var(--line);margin-left:6px;padding-left:12px">${H.map(h=>`<div style="margin:4px 0"><span class="mono small">${esc(h.d)}</span> <span class="small muted">${esc(h.src)}</span><div class="small">${esc(h.t)}</div></div>`).join('')}</div>`:''}
+  ${H.length&&!window.AbnormalInbox?`<div class="sec-h" style="margin-top:8px">${L('進度時間軸','Timeline')}</div><div style="border-left:2px solid var(--line);margin-left:6px;padding-left:12px">${H.map(h=>`<div style="margin:4px 0"><span class="mono small">${esc(h.d)}</span> <span class="small muted">${esc(h.src)}</span><div class="small">${esc(h.t)}</div></div>`).join('')}</div>`:''}
   <details style="margin-top:6px"><summary class="small" style="cursor:pointer;color:var(--accent)">${L('原因／立即措施／矯正措施（中英原文）','Root cause / actions')}</summary><div class="small" style="display:grid;gap:6px;margin-top:6px">
    <div><b>${L('異常描述','Issue')}</b><br>${multi(r.issue)}</div><div><b>${L('根本原因','Root cause')}</b><br>${multi(r.root)}</div><div><b>${L('立即措施','Immediate action')}</b><br>${multi(r.imm)}</div><div><b>${L('矯正措施','Corrective action')}</b><br>${multi(r.ca)}</div><div><b>${L('備註','Remarks')}</b><br>${multi(r.remarks)}</div></div></details>
   ${window.AbnormalManager?AbnormalManager.controls(r):noteBox(r,L('新進度：日期＋內容','New progress: date + what happened'))}</div>` }
@@ -6749,5 +6750,7 @@ init();
  dk(LS.get('psjerp_tint','white'));
 }catch(e){console.warn('tint+',e)}})();
 </script>
-<script src="abnormal-manager.js?v=20261201.1"></script>
+<script src="abnormal-manager.js?v=20261201.2"></script>
+<script src="abnormal-inbox-core.js?v=20261201.1"></script>
+<script src="abnormal-inbox.js?v=20261201.1"></script>
 </body></html>
