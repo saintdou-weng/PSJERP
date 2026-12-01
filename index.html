@@ -6585,7 +6585,7 @@ init();
  { const i=MODS.findIndex(m=>m[0]==='guides'); const j=i>=0?i:MODS.findIndex(m=>m[0]==='prodreports'); MODS.splice(j>=0?j+1:MODS.length,0,['abnormal','🚨',j>=0?MODS[j][2]:'g_hub','prod']) }
  const isClosed=r=>/closed|已結案/i.test(r.status);
  const stCls=s=>/closed/i.test(s)?'good':/open/i.test(s)?'crit':/correct/i.test(s)?'warn':'info';
- const stZh=s=>/closed/i.test(s)?L('已結案','Closed'):/open/i.test(s)?L('待處理','Open'):/correct/i.test(s)?L('改善中','Correcting'):/invest/i.test(s)?L('調查中','Investigating'):esc(s);
+ const stZh=s=>/closed/i.test(s)?L('已結案','Closed'):/open/i.test(s)?L('待處理','Open'):/correct/i.test(s)?L('改善中','Correcting'):/invest/i.test(s)?L('調查中','Investigating'):/monitor/i.test(s)?L('追蹤驗證','Monitoring'):esc(s);
  const svCls=s=>/crit/i.test(s)?'crit':/high/i.test(s)?'warn':'info';
  const svZh=s=>/crit/i.test(s)?L('極嚴重','Critical'):/high/i.test(s)?L('高','High'):/med/i.test(s)?L('中','Medium'):L('低','Low');
  /* Vestis：基準（Malen 7/6 庫存報告）vs ERP 現在 */
@@ -6624,7 +6624,8 @@ init();
   ${H.length?`<div class="sec-h" style="margin-top:8px">${L('進度時間軸','Timeline')}</div><div style="border-left:2px solid var(--line);margin-left:6px;padding-left:12px">${H.map(h=>`<div style="margin:4px 0"><span class="mono small">${esc(h.d)}</span> <span class="small muted">${esc(h.src)}</span><div class="small">${esc(h.t)}</div></div>`).join('')}</div>`:''}
   <details style="margin-top:6px"><summary class="small" style="cursor:pointer;color:var(--accent)">${L('原因／立即措施／矯正措施（中英原文）','Root cause / actions')}</summary><div class="small" style="display:grid;gap:6px;margin-top:6px">
    <div><b>${L('異常描述','Issue')}</b><br>${multi(r.issue)}</div><div><b>${L('根本原因','Root cause')}</b><br>${multi(r.root)}</div><div><b>${L('立即措施','Immediate action')}</b><br>${multi(r.imm)}</div><div><b>${L('矯正措施','Corrective action')}</b><br>${multi(r.ca)}</div><div><b>${L('備註','Remarks')}</b><br>${multi(r.remarks)}</div></div></details>
-  ${noteBox(r,L('新進度：寫日期＋內容（例 11/30 ALSCO 回覆新樣 OK）；寫「結案」＋證據會在月報標出','New progress: date + what happened'))}</div>` }
+  ${window.AbnormalManager?AbnormalManager.controls(r):noteBox(r,L('新進度：日期＋內容','New progress: date + what happened'))}</div>` }
+ window.abnCaseCard=caseCard;
  function abnStats(){ const C=refs('abn'), ym=tday().slice(0,7); const open=C.filter(r=>!isClosed(r));
   return {C,open,crit:open.filter(r=>/crit/i.test(r.sev)),cost:open.reduce((s,r)=>s+n0(r.cost),0),reps:refs('abnrep').sort((a,b)=>String(b.src_date).localeCompare(String(a.src_date))),ym} }
  /* 月報文字（Telegram 與 Email 共用；有進度才發） */
@@ -6748,4 +6749,5 @@ init();
  dk(LS.get('psjerp_tint','white'));
 }catch(e){console.warn('tint+',e)}})();
 </script>
+<script src="abnormal-manager.js?v=20261201.1"></script>
 </body></html>
