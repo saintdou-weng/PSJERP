@@ -8,7 +8,6 @@
  const K='pricetrack', L=(z,e)=>LANG===0?z:e;
  Object.assign(T,{pricetrack:['主輔料價格追蹤','Material price tracking','តាមដានតម្លៃសម្ភារៈ'],
   sub_pricetrack:['W_CPU795 每次採購單價：每個料號本期均價對上一次、去年同期，看漲多少、多付多少、用在哪些客戶款式；可加漲價通知試算一年影響。點料號看歷史。','Purchase price per item vs last purchase and same period last year; extra cost; customers affected; price-notice simulation.']});
- if(typeof PAGE_DS!=='undefined')PAGE_DS[K]=['price'];
  try{ if(!LS.get('psjerp_nav6_'+K)){const s=S(K);s.pt='Y';s.anchor=ymd(TODAY)} }catch(e){}
  const PT={type:'',sup:'',q:'',only:'',sort:'extra',notice:null};
  window.PT_=PT;
@@ -57,7 +56,10 @@
   const tot=sum(live(DB.price||[]).filter(r=>up(r)&&inR(r.purchase_date,{from,to})),r=>(+r.qty||0)*up(r));
   return {rs,amt,extra:amt*(+n.pct||0)/100,share:tot?amt/tot*100:null,items:[...by.values()].sort((a,b)=>b.amt-a.amt)} }
 
+ let LOADING=false;
  function render(){ const st=S(K), R=st.pt==='ALL'?{all:true}:rangeOf(st);
+  if(window.dsLoaded&&!dsLoaded('price')){ if(!LOADING&&window.ensureDS){LOADING=true;ensureDS(['price']).then(()=>{LOADING=false;GC.delete('ptitems');[...GC.keys()].forEach(k=>{if(String(k).startsWith('ptcalc'))GC.delete(k)});if(CUR===K)rerender()}).catch(e=>{LOADING=false;try{toast(String(e.message||e))}catch(_){}})}
+   return pageHead(K)+`<div class="note">⏳ ${L('讀取採購單價（W_CPU795）…資料較多，約需十幾秒','Loading purchase prices…')}</div>` }
   let h=pageHead(K,`<button class="btn sm" onclick="ptExport()">⬇ ${L('匯出 Excel','Export')}</button>`);
   h+=pnav(K,{all:true});
   if(!(DB.price||[]).length)return h+`<div class="note">${L('還沒有採購單價資料（W_CPU795）。請到「收件匣・匯入」匯入 W_CPU795 採購單價報表。','No purchase-price data (W_CPU795) yet.')}</div>`;
