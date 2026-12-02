@@ -64,6 +64,8 @@
 
  let LOADING=false;
  function render(){ const st=S(K), R=st.pt==='ALL'?{all:true}:rangeOf(st);
+  /* 開頁時整包資料庫還在載入：價格先讀到舊物件就被換掉 → 重讀一次 */
+  if(window.dsLoaded&&dsLoaded('price')&&!(DB.price||[]).length&&(DB.erpfiles||[]).some(f=>f.rep==='cpu795')&&window.DS_LAZY&&!LOADING){ DS_LAZY.LOADED.delete('price') }
   if(window.dsLoaded&&!dsLoaded('price')){ if(!LOADING&&window.ensureDS){LOADING=true;ensureDS(['price']).then(()=>{LOADING=false;GC.delete('ptitems');[...GC.keys()].forEach(k=>{if(String(k).startsWith('ptcalc'))GC.delete(k)});if(CUR===K)rerender()}).catch(e=>{LOADING=false;try{toast(String(e.message||e))}catch(_){}})}
    return pageHead(K)+`<div class="note">⏳ ${L('讀取採購單價（W_CPU795）…資料較多，約需十幾秒','Loading purchase prices…')}</div>` }
   let h=pageHead(K,`<button class="btn sm" onclick="ptExport()">⬇ ${L('匯出 Excel','Export')}</button>`);
