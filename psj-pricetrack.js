@@ -18,7 +18,8 @@
  const up=r=>{const v=+(r.unit_price!=null?r.unit_price:r.price);return isFinite(v)&&v>0?v:null};
  const keyOf=r=>[keyN(r.material_no||r.material),keyN(r.size),keyN(/^K$/i.test(r.unit||'')?'PC':r.unit),keyN(r.currency||'USD')].join('|');
  const unitOf=r=>/^K$/i.test(r.unit||'')?'PC':(r.unit||'');
- const wav=rs=>{const q=sum(rs,'qty');return q>0?sum(rs,r=>(+r.qty||0)*up(r))/q:(rs.length?sum(rs,up)/rs.length:null)};
+ const qn=r=>(+r.qty||0)*(/^K$/i.test(r.unit||'')?1000:1);   /* 單位 K：數量是千個 → 換成個，配每個單價 */
+ const wav=rs=>{const q=sum(rs,qn);return q>0?sum(rs,r=>qn(r)*up(r))/q:(rs.length?sum(rs,up)/rs.length:null)};
  const pct=(a,b)=>(a!=null&&b)?(a/b-1)*100:null;
  const chip=v=>v==null?'<span class="muted">—</span>':`<b style="color:${v>0.05?'var(--crit,#d33)':v<-0.05?'var(--ok,#2a8)':'inherit'}">${v>0?'▲':v<0?'▼':''}${fmt(Math.abs(v),1)}%</b>`;
  const p3=v=>v==null?'—':(v<0.1?fmt(v,4):fmt(v,3));
@@ -39,7 +40,7 @@
    if(R.all){ const lastD=it.last; ins=it.rows.filter(r=>d10(r.purchase_date)===lastD); const pr=it.rows.filter(r=>d10(r.purchase_date)<lastD); const pd=pr.length?d10(pr[pr.length-1].purchase_date):null; before=pd?pr.filter(r=>d10(r.purchase_date)===pd):[] }
    else { ins=it.rows.filter(r=>inR(r.purchase_date,R)); if(!ins.length)return; const fd=ymd(R.from); const pr=it.rows.filter(r=>d10(r.purchase_date)<fd); const pd=pr.length?d10(pr[pr.length-1].purchase_date):null; before=pd?pr.filter(r=>d10(r.purchase_date)===pd):[] }
    const cur=wav(ins), prev=before.length?wav(before):null, yoy=Ry?wav(it.rows.filter(r=>inR(r.purchase_date,Ry))):null;
-   const qty=sum(ins,'qty'), amt=sum(ins,r=>(+r.qty||0)*up(r));
+   const qty=sum(ins,qn), amt=sum(ins,r=>qn(r)*up(r));
    const cus=new Set(); ins.forEach(r=>{const c=custOf(r);if(c&&c[0])cus.add(c[0])});
    res.push({it,ins,cur,prev,prevD:before.length?d10(before[0].purchase_date):'',yoy,chg:pct(cur,prev),chgY:pct(cur,yoy),qty,amt,extra:(prev!=null&&cur!=null)?(cur-prev)*qty:null,sups:[...new Set(ins.map(r=>r.supplier).filter(Boolean))],cus:[...cus]}) });
   GC.set(ck,res); return res }
@@ -52,8 +53,8 @@
  const setNotices=a=>{LS.set(NK,a);GC.delete('ptnot');rerender()};
  function noticeCalc(n){ const to=TODAY, from=addD(TODAY,-365); const s=String(n.sup||'').toUpperCase(), kw=String(n.kw||'').toUpperCase();
   const rs=live(DB.price||[]).filter(r=>up(r)&&inR(r.purchase_date,{from,to})&&(!s||String(r.supplier||'').toUpperCase().includes(s))&&(!kw||(String(r.material||'')+' '+String(r.material_no||'')).toUpperCase().includes(kw)));
-  const amt=sum(rs,r=>(+r.qty||0)*up(r)); const by=new Map(); rs.forEach(r=>{const k=keyOf(r);let b=by.get(k);if(!b)by.set(k,b={no:r.material_no,name:r.material,size:r.size,unit:unitOf(r),qty:0,amt:0,sups:new Set(),cus:new Set()});b.qty+=+r.qty||0;b.amt+=(+r.qty||0)*up(r);if(r.supplier)b.sups.add(r.supplier);const c=custOf(r);if(c&&c[0])b.cus.add(c[0])});
-  const tot=sum(live(DB.price||[]).filter(r=>up(r)&&inR(r.purchase_date,{from,to})),r=>(+r.qty||0)*up(r));
+  const amt=sum(rs,r=>qn(r)*up(r)); const by=new Map(); rs.forEach(r=>{const k=keyOf(r);let b=by.get(k);if(!b)by.set(k,b={no:r.material_no,name:r.material,size:r.size,unit:unitOf(r),qty:0,amt:0,sups:new Set(),cus:new Set()});b.qty+=qn(r);b.amt+=qn(r)*up(r);if(r.supplier)b.sups.add(r.supplier);const c=custOf(r);if(c&&c[0])b.cus.add(c[0])});
+  const tot=sum(live(DB.price||[]).filter(r=>up(r)&&inR(r.purchase_date,{from,to})),r=>qn(r)*up(r));
   return {rs,amt,extra:amt*(+n.pct||0)/100,share:tot?amt/tot*100:null,items:[...by.values()].sort((a,b)=>b.amt-a.amt)} }
 
  let LOADING=false;
@@ -66,7 +67,7 @@
   const all=calc(R), rows=filt(all);
   const cat=t=>{const rs=all.filter(x=>x.it.type===t);return {n:rs.length,amt:sum(rs,'amt'),up:rs.filter(x=>(x.chg||0)>0.05).length,dn:rs.filter(x=>(x.chg||0)<-0.05).length,ex:sum(rs,x=>x.extra||0)}};
   const card=(t,ic,l)=>{const c=cat(t);return `<div class="kpi ${PT.type===t?'on':''}" style="cursor:pointer;${PT.type===t?'outline:2px solid var(--accent,#c9a227)':''}" onclick="ptSet('type','${PT.type===t?'':t}')"><div class="l">${ic} ${l}</div><div class="v num">${fmt(c.n)}<small> ${L('項','items')}</small></div><div class="d">${L('採購額','Spend')} ${money(c.amt,0)} · ▲${c.up} ▼${c.dn}<br>${L('比上次多付','Extra vs last')} <b>${money(c.ex,0)}</b></div></div>`};
-  h+=`<div class="kpis">${card('main','🧶',L('主料（布）','Fabric'))}${card('trim','🧷',L('輔料','Trims'))}${kpi(L('漲價項目（>0.05%）','Items up'),fmt(rows.filter(x=>(x.chg||0)>0.05).length),'',L('降價 ','Down ')+fmt(rows.filter(x=>(x.chg||0)<-0.05).length))}${kpi(L('本期比上次多付','Extra paid vs last price'),money(sum(rows,x=>x.extra||0),0),'',L('＝(本期均價−上次單價)×本期數量','(avg − last) × qty'))}</div>`;
+  h+=`<div class="kpis">${card('main','🧶',L('主料（布）','Fabric'))}${card('trim','🧷',L('輔料','Trims'))}${kpi(L('漲價項目','Items up'),fmt(rows.filter(x=>(x.chg||0)>0.05).length),'',L('降價 ','Down ')+fmt(rows.filter(x=>(x.chg||0)<-0.05).length))}${kpi(L('本期比上次多付','Extra paid vs last price'),money(sum(rows,x=>x.extra||0),0),'',L('＝(本期均價−上次單價)×本期數量','(avg − last) × qty'))}</div>`;
   /* 廠商表 */
   const S2=new Map(); all.filter(x=>!PT.type||x.it.type===PT.type).forEach(x=>(x.sups.length?x.sups:['—']).forEach(s=>{let a=S2.get(s);if(!a)S2.set(s,a={s,n:0,amt:0,up:0,ex:0,w:0,wc:0});a.n++;const sh=x.amt/(x.sups.length||1);a.amt+=sh;if((x.chg||0)>0.05)a.up++;a.ex+=(x.extra||0)/(x.sups.length||1);if(x.chg!=null){a.w+=sh;a.wc+=sh*x.chg}}));
   const sups=[...S2.values()].sort((a,b)=>b.amt-a.amt);
@@ -96,7 +97,7 @@
  window.ptOpen=function(k){ const it=items().find(i=>i.k===k); if(!it)return; const rs=it.rows;
   const Y=new Map(); rs.forEach(r=>{const y=d10(r.purchase_date).slice(0,4);let a=Y.get(y);if(!a)Y.set(y,a=[]);a.push(r)});
   const ys=[...Y.keys()].sort(); let prevA=null;
-  const yr=ys.map(y=>{const a=Y.get(y), w=wav(a), o={y,w,min:Math.min(...a.map(up)),max:Math.max(...a.map(up)),n:a.length,qty:sum(a,'qty'),amt:sum(a,r=>(+r.qty||0)*up(r)),chg:pct(w,prevA)};prevA=w;return o});
+  const yr=ys.map(y=>{const a=Y.get(y), w=wav(a), o={y,w,min:Math.min(...a.map(up)),max:Math.max(...a.map(up)),n:a.length,qty:sum(a,qn),amt:sum(a,r=>qn(r)*up(r)),chg:pct(w,prevA)};prevA=w;return o});
   /* 曲線：每一筆採購單價，依廠商分色 */
   const W=640,H=200,P=34; const t0=parseD(it.first).getTime(), t1=Math.max(parseD(it.last).getTime(),t0+864e5); const lo=it.min*0.97, hi=it.max*1.03||1;
   const X=d=>P+(parseD(d).getTime()-t0)/(t1-t0)*(W-P*2), Yp=v=>H-P+-(v-lo)/((hi-lo)||1)*(H-P*2);
@@ -108,14 +109,14 @@
    svg+=`<polyline fill="none" stroke="${c}" stroke-width="1.5" points="${a.map(r=>X(d10(r.purchase_date)).toFixed(1)+','+Yp(up(r)).toFixed(1)).join(' ')}"/>`+a.map(r=>`<circle cx="${X(d10(r.purchase_date)).toFixed(1)}" cy="${Yp(up(r)).toFixed(1)}" r="2.5" fill="${c}"><title>${esc(d10(r.purchase_date)+' '+(r.supplier||'')+' '+p3(up(r)))}</title></circle>`).join('')});
   svg+=`</svg><div class="small" style="display:flex;gap:10px;flex-wrap:wrap">${sp.map((s,i)=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${cols[i%cols.length]}"></i> ${esc(s)}</span>`).join('')}</div>`;
   /* 同料號不同廠商比較 */
-  const bySup=sp.length>1?`<h3 style="margin:12px 0 4px">🏭 ${L('廠商比較（近 12 個月）','Suppliers (last 12 months)')}</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>${L('廠商','Supplier')}</th><th class="r">${L('均價','Avg')}</th><th class="r">${L('最近單價','Latest')}</th><th class="r">${L('次數','Buys')}</th><th class="r">${L('數量','Qty')}</th></tr></thead><tbody>${sp.map(s=>{const a=rs.filter(r=>r.supplier===s&&inR(r.purchase_date,{from:addD(TODAY,-365),to:TODAY}));const last=rs.filter(r=>r.supplier===s).pop();return `<tr><td>${esc(s)}</td><td class="r num">${p3(a.length?wav(a):null)}</td><td class="r num">${p3(last?up(last):null)} <span class="small muted">${esc(last?d10(last.purchase_date):'')}</span></td><td class="r num">${fmt(a.length)}</td><td class="r num">${fmt(sum(a,'qty'))}</td></tr>`}).join('')}</tbody></table></div>`:'';
+  const bySup=sp.length>1?`<h3 style="margin:12px 0 4px">🏭 ${L('廠商比較（近 12 個月）','Suppliers (last 12 months)')}</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>${L('廠商','Supplier')}</th><th class="r">${L('均價','Avg')}</th><th class="r">${L('最近單價','Latest')}</th><th class="r">${L('次數','Buys')}</th><th class="r">${L('數量','Qty')}</th></tr></thead><tbody>${sp.map(s=>{const a=rs.filter(r=>r.supplier===s&&inR(r.purchase_date,{from:addD(TODAY,-365),to:TODAY}));const last=rs.filter(r=>r.supplier===s).pop();return `<tr><td>${esc(s)}</td><td class="r num">${p3(a.length?wav(a):null)}</td><td class="r num">${p3(last?up(last):null)} <span class="small muted">${esc(last?d10(last.purchase_date):'')}</span></td><td class="r num">${fmt(a.length)}</td><td class="r num">${fmt(sum(a,qn))}</td></tr>`}).join('')}</tbody></table></div>`:'';
   const recent=rs.slice().reverse().slice(0,80);
   showModal(`<h2>${it.type==='main'?'🧶':'🧷'} <span class="mono">${esc(it.no)}</span> ${esc(it.name)}</h2>
    <p class="small muted">${esc([it.size,it.cur+'/'+it.unit,L('採購 ','Buys ')+rs.length+L(' 次',''),it.first+' ～ '+it.last].filter(Boolean).join(' · '))}</p>
    ${svg}
    <h3 style="margin:12px 0 4px">📅 ${L('每年均價','By year')}</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>${L('年','Year')}</th><th class="r">${L('加權均價','Avg')}</th><th class="r">${L('比前一年','vs prev yr')}</th><th class="r">${L('最低～最高','Low–high')}</th><th class="r">${L('次數','Buys')}</th><th class="r">${L('數量','Qty')}</th><th class="r">${L('金額','Amount')}</th></tr></thead><tbody>${yr.slice().reverse().map(o=>`<tr><td>${o.y}</td><td class="r num"><b>${p3(o.w)}</b></td><td class="r">${chip(o.chg)}</td><td class="r num small">${p3(o.min)}～${p3(o.max)}</td><td class="r num">${fmt(o.n)}</td><td class="r num">${fmt(o.qty)}</td><td class="r num">${money(o.amt,0)}</td></tr>`).join('')}</tbody></table></div>
    ${bySup}
-   <h3 style="margin:12px 0 4px">🧾 ${L('每一筆採購（最新在上）','Every purchase (latest first)')}</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>${L('日期','Date')}</th><th>${L('採購單','PO')}</th><th>${L('廠商','Supplier')}</th><th>${L('顏色','Colour')}</th><th class="r">${L('數量','Qty')}</th><th class="r">${L('單價','Price')}</th><th>${L('自編單號／客戶／款式','Order / customer / style')}</th></tr></thead><tbody>${recent.map(r=>{const c=custOf(r);return `<tr><td>${esc(d10(r.purchase_date))}</td><td class="mono small">${esc(r.purchase_no)}</td><td class="small">${esc(r.supplier||'')}</td><td class="small">${esc(r.color||'')}${r.color_zh?' '+esc(r.color_zh):''}</td><td class="r num">${fmt(r.qty)} ${esc(r.unit||'')}</td><td class="r num">${p3(up(r))}</td><td class="small">${esc(r.my_no||'')}${c?' · '+esc(c[0])+' · '+esc(c[1]):''}</td></tr>`}).join('')}</tbody></table></div>${rs.length>80?`<p class="small muted">${L('只列最近 80 筆','Latest 80 shown')}</p>`:''}
+   <h3 style="margin:12px 0 4px">🧾 ${L('每一筆採購（最新在上）','Every purchase (latest first)')}</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>${L('日期','Date')}</th><th>${L('採購單','PO')}</th><th>${L('廠商','Supplier')}</th><th>${L('顏色','Colour')}</th><th class="r">${L('數量','Qty')}</th><th class="r">${L('單價','Price')}</th><th>${L('自編單號／客戶／款式','Order / customer / style')}</th></tr></thead><tbody>${recent.map(r=>{const c=custOf(r);return `<tr><td>${esc(d10(r.purchase_date))}</td><td class="mono small">${esc(r.purchase_no)}</td><td class="small">${esc(r.supplier||'')}</td><td class="small">${esc(r.color||'')}${r.color_zh?' '+esc(r.color_zh):''}</td><td class="r num">${fmt(qn(r))} ${esc(unitOf(r))}</td><td class="r num">${p3(up(r))}</td><td class="small">${esc(r.my_no||'')}${c?' · '+esc(c[0])+' · '+esc(c[1]):''}</td></tr>`}).join('')}</tbody></table></div>${rs.length>80?`<p class="small muted">${L('只列最近 80 筆','Latest 80 shown')}</p>`:''}
    <button class="btn" onclick="closeDrawer()">${esc(t('close'))}</button>`) };
 
  window.ptNotice=function(i){ const n=notices()[i]; if(!n)return; const c=noticeCalc(n);
@@ -132,5 +133,5 @@
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(A),L('價格追蹤','Prices'));
   const N=notices(); if(N.length){const B=[[L('廠商關鍵字','Supplier'),L('料名關鍵字','Item'),L('漲幅%','%'),L('生效日','Effective'),L('近12月採購額','12-mo spend'),L('一年多付(估)','Extra/yr')]];N.forEach(n=>{const c=noticeCalc(n);B.push([n.sup,n.kw,n.pct,n.from,+c.amt.toFixed(2),+c.extra.toFixed(2)])});XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(B),L('漲價通知','Notices'))}
   XLSX.writeFile(wb,'VRT_價格追蹤_'+periodLabel(st.pt==='ALL'?'ALL':st.pt,R.all?{from:DATA_START,to:TODAY}:R).replace(/[\\\/:*?"<>|\s]+/g,'_')+'.xlsx') };
- try{ if(CUR===K)rerender() }catch(e){}
+ try{ if(CUR===K)rerender(); else if(decodeURIComponent(location.hash).replace(/^#(solo-)?/,'')===K)setTimeout(()=>{try{route()}catch(e){}},300) }catch(e){}
 })();
