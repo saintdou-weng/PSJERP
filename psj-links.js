@@ -159,6 +159,7 @@
     el.innerHTML = '<div class="pl-bx"><div class="pl-hd"><b><span class="pl-tt"></span><small class="pl-sub"></small></b><button class="pl-x" type="button" aria-label="close">✕</button></div><div class="pl-bd"></div></div>';
     el.addEventListener('click', function (e) {
       if (e.target === el || e.target.closest('.pl-x')) { el.classList.remove('on'); return; }
+      var oy = e.target.closest('[data-only]'); if (oy && LAST) { var no = Object.assign({}, LAST); no.only = oy.getAttribute('data-only') || undefined; if (no.title) no.title = no.title.replace(/ · (品管|QC)$/, ''); open(no); return; }
       var j = e.target.closest('[data-jump]'); if (j && LAST) { var d = j.getAttribute('data-jump'); open({ line: LAST.line, from: d, to: d, ops: null }); return; }
       var es = e.target.closest('[data-esib]'); if (es) { empCard(es.getAttribute('data-esib')); return; }
       var pe = e.target.closest('[data-emp]'); if (pe) { openEmp(pe.getAttribute('data-emp'), [].slice.call(el.querySelectorAll('[data-emp]')).map(function (x) { return x.getAttribute('data-emp'); })); return; }
@@ -232,6 +233,8 @@
   function render(o, r, B) {
     B = B || el.querySelector('.pl-bd');
     if (o.label) CATS.match = ['👥', o.label, o.label];
+    /* 2026-12-02 Paul：各組要能切換看品管／車工出勤 */
+    var swH = (o.line && el && B === el.querySelector('.pl-bd')) ? '<div class="pl-card" style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px">' + [['qc', L('🔍 品管', '🔍 QC')], ['line', L('🧵 車工出勤', '🧵 Sewers')], ['', L('👥 全部', '👥 All')]].map(function (x) { return '<button type="button" class="pl-x" style="width:auto;padding:0 12px;' + ((o.only || '') === x[0] ? 'background:#1e40af;color:#fff;border-color:#1e40af' : '') + '" data-only="' + x[0] + '">' + E(x[1]) + '</button>'; }).join('') + '</div>' : '';
     if (!r.ok) { B.innerHTML = '<div class="pl-card">⚠️ ' + E(L('這台裝置還沒有 PSJHR 的資料。請先在這台裝置開一次 PSJHR（員工、出勤會自動下載），再回來點。', 'No PSJHR data on this device yet. Open PSJHR once on this device, then try again.', 'សូមបើក PSJHR ម្តងសិន')) + '</div>'; return; }
     var order = ['match', 'line', 'qc', 'pack', 'cut', 'sup'], have = order.filter(function (c) { return (r.cats[c] || []).length; });
     var single = o.from === o.to, mx = Math.max.apply(null, have.map(function (c) { return r.cats[c].length; }).concat([1]));
@@ -259,7 +262,7 @@
       });
       h += '</div>';
     });
-    B.innerHTML = h;
+    B.innerHTML = swH + h;
     var ph = [].slice.call(B.querySelectorAll('[data-ph]'));
     var io = 'IntersectionObserver' in g ? new IntersectionObserver(function (es) { es.forEach(function (x) { if (x.isIntersecting) { io.unobserve(x.target); photo(x.target.getAttribute('data-ph'), x.target); } }); }, { root: B, rootMargin: '200px' }) : null;
     ph.forEach(function (n) { if (io) io.observe(n); else photo(n.getAttribute('data-ph'), n); });
@@ -301,5 +304,5 @@
   }
   var REG = {};
   doc.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-psjl]'); if (!b) return; var o = REG[b.getAttribute('data-psjl')]; if (o) { e.preventDefault(); e.stopPropagation(); css(); open(o); } }, true);
-  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 17, findEmp: findEmp, photoOf: photoOf, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
+  g.PSJLinks = { open: open, staff: staff, rangeOf: rangeOf, lineOf: lineOf, sectionHtml: sectionHtml, version: 18, findEmp: findEmp, photoOf: photoOf, openEmp: openEmp, mount: mount, empCard: empCard, addSection: addSection, autolink: autolink };
 })(window);
