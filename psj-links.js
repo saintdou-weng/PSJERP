@@ -46,7 +46,7 @@
     if (lineOf(G)) return 'line';
     return 'other';
   }
-  var CATS = { match: ['👥', '這一類人員', 'This group'], line: ['🧵', '這條線', 'This line'], qc: ['🔍', '品管 QC', 'QC'], pack: ['📦', '包裝／整燙', 'Packing / pressing'], cut: ['✂️', '裁剪', 'Cutting'], sup: ['🛠', '巡線・車縫主管・機修', 'Line service, supervisors, mechanics'] };
+  var CATS = { head: ['👑', '車間主任・大組長', 'Workshop manager / big group leaders'], match: ['👥', '這一類人員', 'This group'], line: ['🧵', '這條線', 'This line'], qc: ['🔍', '品管 QC', 'QC'], pack: ['📦', '包裝／整燙', 'Packing / pressing'], cut: ['✂️', '裁剪', 'Cutting'], sup: ['🛠', '巡線・車縫主管・機修', 'Line service, supervisors, mechanics'] };
   function load() {
     if (EMP) return Promise.resolve(true);
     return get('db_v1').then(function (d) {
@@ -112,10 +112,13 @@
           /* 2026-12-02 Paul：選了某一組時不列裁剪、馬克、包裝；品管頁只列品管 */
           if (line && (c === 'pack' || c === 'cut')) return;
           if (o.only && c !== o.only) return;
+          /* 2026-12-02 Paul：車縫組要看到大組長在最上面（含車間主任）：車縫主管有指定負責組就只列那組，還沒指定就每組都列、標「未指定」 */
+          if (line && c === 'sup' && /SUPERVISOR SEWING/i.test(String(e.grp || e.sec || '')) && o.only !== 'qc') { var VPs = g.VRTPeople, mls = VPs && VPs.linesFor ? VPs.linesFor(no, o.to) : null, gls = lineOf(e.grp) || lineOf(e.sec), has = gls || (mls && mls.length) || (e.nl && Object.keys(e.nl).length), mine2 = gls ? gls === line : (mls && mls.length ? mls.map(lineOf).indexOf(line) >= 0 : !!(e.nl && e.nl[line])); if (has && !mine2) return; (out.cats.head = out.cats.head || []).push({ e: Object.assign({}, e, { tag: has ? '' : L('未指定負責組', 'lines not set') }), p: pr.P[no] }); return; }
           if (line && (c === 'qc' || c === 'sup')) { var gl = lineOf(e.grp) || lineOf(e.sec), VP = g.VRTPeople, ml = VP && VP.linesFor ? VP.linesFor(no, o.to) : null, mine = gl ? gl === line : (ml && ml.length ? ml.map(lineOf).indexOf(line) >= 0 : !!(e.nl && e.nl[line])); /* 2026-12-02：也看「部門人員效率／MECH LINES」指定的負責組別 */ /* 組別優先，組別沒寫線別才看備註 */ if (!mine) { if (o.only === c) (out.allOf = out.allOf || []).push({ e: e, p: pr.P[no] }); out.skip[c] = (out.skip[c] || 0) + 1; return; } }
           (out.cats[c] = out.cats[c] || []).push({ e: e, p: pr.P[no] });
         });
         /* 2026-12-02 Paul：品管頁以前看得到品管人員，現在點不到——還沒指定負責組時，先列全部品管（標示「還沒指定負責組」） */
+        try { var VPh = g.VRTPeople; if (line && o.only !== 'qc' && VPh && VPh.headsFor) VPh.headsFor('sew').forEach(function (hd) { var k = Object.keys(pr.P).find(function (n) { return String(+n) === String(+hd.emp); }); if (!k || (out.cats.head || []).some(function (x) { return x.e.no === k; })) return; var e = EMP[k] || { no: k, name: '', grp: '', pos: '' }; (out.cats.head = out.cats.head || []).unshift({ e: Object.assign({}, e, { tag: L('車間主任', 'Workshop manager') }), p: pr.P[k] }); }); } catch (_) {}
         if (o.only && !(out.cats[o.only] || []).length && out.allOf && out.allOf.length) { out.cats[o.only] = out.allOf; out.unassigned = true; }
         delete out.allOf;
         Object.keys(out.cats).forEach(function (c) { out.cats[c].sort(function (a, b) { return String(a.e.pos).localeCompare(String(b.e.pos)) || String(a.e.grp).localeCompare(String(b.e.grp)) || a.e.no.localeCompare(b.e.no, undefined, { numeric: true }); }); });
@@ -236,7 +239,7 @@
     /* 2026-12-02 Paul：各組要能切換看品管／車工出勤 */
     var swH = (o.line && el && B === el.querySelector('.pl-bd')) ? '<div class="pl-card" style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px">' + [['qc', L('🔍 品管', '🔍 QC')], ['line', L('🧵 車工出勤', '🧵 Sewers')], ['', L('👥 全部', '👥 All')]].map(function (x) { return '<button type="button" class="pl-x" style="width:auto;padding:0 12px;' + ((o.only || '') === x[0] ? 'background:#1e40af;color:#fff;border-color:#1e40af' : '') + '" data-only="' + x[0] + '">' + E(x[1]) + '</button>'; }).join('') + '</div>' : '';
     if (!r.ok) { B.innerHTML = '<div class="pl-card">⚠️ ' + E(L('這台裝置還沒有 PSJHR 的資料。請先在這台裝置開一次 PSJHR（員工、出勤會自動下載），再回來點。', 'No PSJHR data on this device yet. Open PSJHR once on this device, then try again.', 'សូមបើក PSJHR ម្តងសិន')) + '</div>'; return; }
-    var order = ['match', 'line', 'qc', 'pack', 'cut', 'sup'], have = order.filter(function (c) { return (r.cats[c] || []).length; });
+    var order = ['head', 'match', 'line', 'qc', 'pack', 'cut', 'sup'], have = order.filter(function (c) { return (r.cats[c] || []).length; });
     var single = o.from === o.to, mx = Math.max.apply(null, have.map(function (c) { return r.cats[c].length; }).concat([1]));
     var lineN = (r.cats.line || []).length, sewOp = (r.cats.line || []).filter(function (x) { return /sewing operator/i.test(x.e.pos); }).length;
     var h = '<div class="pl-card"><div class="pl-nums">' +
