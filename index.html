@@ -4380,7 +4380,7 @@ async function syncTpl(man){
   ['ordercenter','🧭','g_order','prod',null,['ordercenter','custrep','orders','prodorders','p-orders']],
   ['styles','👕','g_order','prod',null,['styles','p-ie']],
   ['bom','🧵','g_order','prod','hub_bom',['bom','p-bom']],
-  ['purchase','🛒','g_matl','prod','hub_purchase',['purchase','pprice','receiving']],
+  ['purchase','🛒','g_matl','prod','hub_purchase',['purchase','pprice','pricetrack','receiving']],
   ['materials','🗂️','g_matl','prod','hub_materials',['materials','issues','stockmove']],
   ['fabric','🧶','g_matl','prod','hub_fabric',['fabric','accessories','p-fabstock','p-greige']],
   ['p-prodplan','📅','g_make','prod','hub_plan',['p-prodplan','aiplan','p-cutplan','p-cutting']],
@@ -4402,14 +4402,14 @@ async function syncTpl(man){
   ['telegram','✈️','g_sys','both',null,['telegram']],['audit','🗂️','g_sys','both',null,['audit']],['settings','⚙️','g_sys','both',null,['settings']],
  ];
  const exists=k=>!!(RENDER[k]||CFG[k]);
- const HUB_OF={}, HUB={}; HUBS.forEach(h=>{ h[5]=h[5].filter(k=>k==='styles'||k==='custrep'||k==='aiplan'||exists(k)); h[5].forEach(k=>{HUB_OF[k]=h[0]}); HUB[h[0]]=h });
+ const HUB_OF={}, HUB={}; HUBS.forEach(h=>{ h[5]=h[5].filter(k=>k==='styles'||k==='custrep'||k==='pricetrack'||k==='aiplan'||exists(k)); h[5].forEach(k=>{HUB_OF[k]=h[0]}); HUB[h[0]]=h });
  const icoOf={}; MODS.forEach(m=>icoOf[m[0]]=m[1]);
  MODS.length=0; HUBS.forEach(h=>{ if(h[5].length)MODS.push([h[0],h[1],h[2],h[3]]) });
  const _rn=renderNav;
  renderNav=function(){ _rn(); const cur=HUB_OF[CUR]||CUR;
   document.querySelectorAll('#nav a[data-k]').forEach(a=>{ const h=HUB[a.dataset.k]; if(!h)return; if(h[4]){const sp=a.children[1]; if(sp)sp.textContent=t(h[4])} if(h[5].length>1){const c=a.querySelector('.ct'); if(c)c.innerHTML=`<i class="ptag">${h[5].length}</i>`} a.classList.toggle('on',a.dataset.k===cur) });
   const tt_=document.getElementById('topTitle'); if(tt_)tt_.textContent=(SEC[SECTION].ic+' '+t(SEC[SECTION].k)+' · '+t(CUR)) };
- const hubTabs=k=>{ const h=HUB[HUB_OF[k]]; if(!h||h[5].length<2)return ''; return `<div class="hub-tabs">${h[5].map(m=>`<a href="#${m}" class="${m===k?'on':''}">${icoOf[m]||(m==='styles'?'👕':m==='custrep'?'📑':'')} ${esc(t(m))}${FRAMES[m]?` <i class="ptag" title="${esc(tt('生產平台頁面，來源：','Production-platform page, source: ','ទំព័រវេទិកា: ')+({erp:'ERP',email:'Email',tg:'Telegram',manual:tt('手動','Manual','ដោយដៃ'),mixed:'Email + Telegram'}[FRAMES[m][1]]||''))}">${({erp:'🔵',email:'🟠',tg:'🟢',manual:'⚪',mixed:'🟠🟢'}[FRAMES[m][1]]||'')} ${esc(t('platform_tag'))}</i>`:''}</a>`).join('')}</div>` };
+ const hubTabs=k=>{ const h=HUB[HUB_OF[k]]; if(!h||h[5].length<2)return ''; return `<div class="hub-tabs">${h[5].map(m=>`<a href="#${m}" class="${m===k?'on':''}">${icoOf[m]||(m==='styles'?'👕':m==='custrep'?'📑':m==='pricetrack'?'📈':'')} ${esc(t(m))}${FRAMES[m]?` <i class="ptag" title="${esc(tt('生產平台頁面，來源：','Production-platform page, source: ','ទំព័រវេទិកា: ')+({erp:'ERP',email:'Email',tg:'Telegram',manual:tt('手動','Manual','ដោយដៃ'),mixed:'Email + Telegram'}[FRAMES[m][1]]||''))}">${({erp:'🔵',email:'🟠',tg:'🟢',manual:'⚪',mixed:'🟠🟢'}[FRAMES[m][1]]||'')} ${esc(t('platform_tag'))}</i>`:''}</a>`).join('')}</div>` };
  const _rr=rerender;
  rerender=function(){ _rr.apply(this,arguments); const ht=hubTabs(CUR); if(ht){ const pg=$('#page'); pg.insertAdjacentHTML('afterbegin',ht); const on=pg.querySelector('.hub-tabs .on'); if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center'}) } };
  /* 舊網址仍可用；被併掉的頁面仍屬於同一入口 */
@@ -6873,6 +6873,7 @@ init();
  dk(LS.get('psjerp_tint','white'));
 }catch(e){console.warn('tint+',e)}})();
 </script>
+<script src="psj-pricetrack.js?v=1.0"></script>
 <script src="abnormal-manager.js?v=20261201.2"></script>
 <script src="abnormal-inbox-core.js?v=20261201.1"></script>
 <script src="abnormal-inbox.js?v=20261201.1"></script>
