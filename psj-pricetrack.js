@@ -51,11 +51,16 @@
  const NK='psjerp_pricenotice';
  const notices=()=>{try{return LS.get(NK)||[]}catch(e){return []}};
  const setNotices=a=>{LS.set(NK,a);GC.delete('ptnot');rerender()};
- function noticeCalc(n){ const to=TODAY, from=addD(TODAY,-365); const s=String(n.sup||'').toUpperCase(), kw=String(n.kw||'').toUpperCase();
-  const rs=live(DB.price||[]).filter(r=>up(r)&&inR(r.purchase_date,{from,to})&&(!s||String(r.supplier||'').toUpperCase().includes(s))&&(!kw||(String(r.material||'')+' '+String(r.material_no||'')).toUpperCase().includes(kw)));
+ function noticeCalc(n){ const to=TODAY, from=addD(TODAY,-365); const s=String(n.sup||'').toUpperCase().trim(), kws=String(n.kw||'').toUpperCase().split(/[,，、;；]+/).map(x=>x.trim()).filter(Boolean);
+  /* 廠商：直接跟它買的＋同料號曾跟它買過的（例：YKK 拉鍊也經大江 TACHIANG 進）；料名關鍵字（逗號分開，任一個符合）也算 */
+  const brand=new Set(); if(s)live(DB.price||[]).forEach(r=>{if(String(r.supplier||'').toUpperCase().includes(s)&&r.material_no)brand.add(keyN(r.material_no))});
+  const txt=r=>(String(r.material||'')+' '+String(r.material_no||'')).toUpperCase();
+  const hit=r=>(s&&(String(r.supplier||'').toUpperCase().includes(s)||brand.has(keyN(r.material_no))||txt(r).includes(s)))||kws.some(k=>txt(r).includes(k));
+  const rs=live(DB.price||[]).filter(r=>up(r)&&inR(r.purchase_date,{from,to})&&hit(r));
   const amt=sum(rs,r=>qn(r)*up(r)); const by=new Map(); rs.forEach(r=>{const k=keyOf(r);let b=by.get(k);if(!b)by.set(k,b={no:r.material_no,name:r.material,size:r.size,unit:unitOf(r),qty:0,amt:0,sups:new Set(),cus:new Set()});b.qty+=qn(r);b.amt+=qn(r)*up(r);if(r.supplier)b.sups.add(r.supplier);const c=custOf(r);if(c&&c[0])b.cus.add(c[0])});
   const tot=sum(live(DB.price||[]).filter(r=>up(r)&&inR(r.purchase_date,{from,to})),r=>qn(r)*up(r));
-  return {rs,amt,extra:amt*(+n.pct||0)/100,share:tot?amt/tot*100:null,items:[...by.values()].sort((a,b)=>b.amt-a.amt)} }
+  const bs=new Map(); rs.forEach(r=>{const k=r.supplier||'—';bs.set(k,(bs.get(k)||0)+qn(r)*up(r))});
+  return {rs,amt,extra:amt*(+n.pct||0)/100,share:tot?amt/tot*100:null,items:[...by.values()].sort((a,b)=>b.amt-a.amt),bySup:[...bs.entries()].sort((a,b)=>b[1]-a[1])} }
 
  let LOADING=false;
  function render(){ const st=S(K), R=st.pt==='ALL'?{all:true}:rangeOf(st);
@@ -75,7 +80,7 @@
   /* 漲價通知 */
   const N=notices();
   h+=`<details class="panel" ${N.length?'open':''} style="margin:10px 0"><summary><b>📣 ${L('漲價通知試算','Price-increase notices')}</b> <span class="small muted">${L('廠商來信說要漲價時，加在這裡，用近 12 個月採購量估一年多付多少（存在這台裝置）','add a supplier notice; impact from the last 12 months purchases')}</span></summary>
-   <div class="row" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"><input class="inp" id="ptnS" placeholder="${L('廠商關鍵字（例：YKK）','Supplier keyword')}" style="width:150px"><input class="inp" id="ptnK" placeholder="${L('料名／料號關鍵字（可空）','Item keyword (optional)')}" style="width:170px"><input class="inp" id="ptnP" type="number" step="0.1" placeholder="${L('漲幅 %','Increase %')}" style="width:90px"><input class="inp" id="ptnD" type="date" title="${L('生效日','Effective')}"><button class="btn sm pri" onclick="ptAddN()">＋ ${L('加入','Add')}</button></div>
+   <div class="row" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"><input class="inp" id="ptnS" placeholder="${L('廠商關鍵字（例：YKK）','Supplier keyword')}" style="width:150px"><input class="inp" id="ptnK" placeholder="${L('料名關鍵字，逗號分開（可空）','Item keywords, comma-separated')}" style="width:220px"><input class="inp" id="ptnP" type="number" step="0.1" placeholder="${L('漲幅 %','Increase %')}" style="width:90px"><input class="inp" id="ptnD" type="date" title="${L('生效日','Effective')}"><button class="btn sm pri" onclick="ptAddN()">＋ ${L('加入','Add')}</button></div>
    ${N.length?`<div class="tbl-wrap"><table class="t cards"><thead><tr><th>${L('通知','Notice')}</th><th>${L('生效日','Effective')}</th><th class="r">${L('近 12 月採購額','12-mo spend')}</th><th class="r">${L('佔全部採購','Share')}</th><th class="r">${L('一年多付（估）','Extra / yr')}</th><th></th></tr></thead><tbody>${N.map((n,i)=>{const c=noticeCalc(n);return `<tr style="cursor:pointer" onclick="ptNotice(${i})"><td class="lead" data-l="">${esc(n.sup||'')}${n.kw?' · '+esc(n.kw):''} <b>+${fmt(+n.pct,1)}%</b></td><td data-l="${L('生效日','Effective')}">${esc(n.from||'—')}</td><td class="r num" data-l="${L('近 12 月採購額','12-mo spend')}">${money(c.amt,0)}</td><td class="r num" data-l="${L('佔全部採購','Share')}">${c.share==null?'—':fmt(c.share,1)+'%'}</td><td class="r num" data-l="${L('一年多付','Extra / yr')}"><b>${money(c.extra,0)}</b></td><td data-l=""><button class="btn sm" onclick="event.stopPropagation();ptDelN(${i})">✕</button></td></tr>`}).join('')}</tbody></table></div>`:`<p class="small muted">${L('還沒有通知。','No notices yet.')}</p>`}</details>`;
   /* 料號表 */
   const so={extra:(a,b)=>(b.extra||0)-(a.extra||0),chg:(a,b)=>(b.chg??-1e9)-(a.chg??-1e9),amt:(a,b)=>b.amt-a.amt,name:(a,b)=>String(a.it.name).localeCompare(String(b.it.name))}[PT.sort];
@@ -121,6 +126,7 @@
 
  window.ptNotice=function(i){ const n=notices()[i]; if(!n)return; const c=noticeCalc(n);
   showModal(`<h2>📣 ${esc(n.sup||'')}${n.kw?' · '+esc(n.kw):''} +${fmt(+n.pct,1)}%</h2><p class="small muted">${L('生效日 ','Effective ')}${esc(n.from||'—')} · ${L('近 12 個月採購額 ','12-mo spend ')}${money(c.amt,0)}${c.share!=null?` · ${L('佔全部採購 ','share ')}${fmt(c.share,1)}%`:''} · ${L('一年多付（估） ','extra / yr ')}<b>${money(c.extra,0)}</b></p>
+   <p class="small">${L('進貨管道：','Bought via: ')}${c.bySup.map(([k,v])=>esc(k)+' '+money(v,0)).join(' · ')}</p>
    <div class="tbl-wrap"><table class="t"><thead><tr><th>${L('料號／料名','Item')}</th><th>${L('廠商','Supplier')}</th><th class="r">${L('近 12 月數量','Qty')}</th><th class="r">${L('金額','Amount')}</th><th class="r">${L('多付（估）','Extra')}</th><th>${L('客戶','Customers')}</th></tr></thead><tbody>${c.items.slice(0,100).map(b=>`<tr><td><span class="mono">${esc(b.no||'')}</span> ${esc(b.name||'')} <span class="small muted">${esc(b.size||'')}</span></td><td class="small">${esc([...b.sups].join(', '))}</td><td class="r num">${fmt(b.qty)} ${esc(b.unit)}</td><td class="r num">${money(b.amt,0)}</td><td class="r num">${money(b.amt*(+n.pct||0)/100,0)}</td><td class="small">${esc([...b.cus].join(', '))}</td></tr>`).join('')}</tbody></table></div>
    <button class="btn" onclick="closeDrawer()">${esc(t('close'))}</button>`) };
  window.ptAddN=function(){ const g=id=>(document.getElementById(id)||{}).value||''; const n={sup:g('ptnS').trim(),kw:g('ptnK').trim(),pct:+g('ptnP'),from:g('ptnD')};
