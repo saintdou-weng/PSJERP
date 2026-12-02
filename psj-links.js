@@ -260,7 +260,7 @@
       h += '<div class="pl-sec" id="pl-' + c + '">' + C[0] + ' ' + E(c === 'line' && r.line ? r.line : L(C[1], C[2])) + ' · ' + r.cats[c].length + ' ' + E(L('人', 'ppl')) + '</div><div class="pl-grid">';
       r.cats[c].forEach(function (x) {
         var e = x.e, p = x.p;
-        h += '<div class="pl-p" data-emp="' + E(e.no) + '" style="cursor:pointer" title="' + E(L('點了看員工卡', 'Open employee card')) + '"><div class="pl-ph" data-ph="' + E(e.no) + '">👤</div><div class="m"><div class="no">' + E(e.no) + '</div><div class="nm">' + E(e.name || e.en || '—') + '</div><div class="sb">' + E([e.grp, e.pos].filter(Boolean).join(' · ')) + '</div></div>' +
+        h += '<div class="pl-p" data-emp="' + E(e.no) + '" style="cursor:pointer" title="' + E(L('點了看員工卡', 'Open employee card')) + '"><div class="pl-ph" data-ph="' + E(e.no) + '">👤</div><div class="m"><div class="no">' + E(e.no) + '</div><div class="nm">' + E(e.name || e.en || '—') + '</div><div class="sb">' + E([e.tag, e.grp, e.pos].filter(Boolean).join(' · ')) + '</div></div>' +
           '<div class="r">' + (single ? E((p.tin || '—') + ' – ' + (p.tout || '—')) : E(p.n + ' ' + L('天', 'd'))) + '<br>' + E((Math.round(p.hrs * 10) / 10) + 'h') + '</div></div>';
       });
       h += '</div>';
