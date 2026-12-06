@@ -476,7 +476,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
      var grey=Math.max(m[0],m[1],m[2])-Math.min(m[0],m[1],m[2])<=42,low=Math.min.apply(null,TXV.__stops.map(function(sx){return cr(m,sx)}))<3;
      if(!(low||(grey&&TXV.__fc)))continue;e.__vtt=[e.style.getPropertyValue('color'),e.style.getPropertyPriority('color')];e.style.setProperty('color',bt,'important');e.setAttribute('data-vtt','')}}}catch(_){}}
  function txDoc(d){try{var h=d.documentElement;if(d!==document&&!d.getElementById('vrt-pal-tx')){var s4=d.createElement('style');s4.id='vrt-pal-tx';s4.textContent=TXCSS;(d.head||h).appendChild(s4)}
-   var want=(TXV.__cls||[]).filter(function(x){return x!=='vt-on'||TXV.__on});[].slice.call(h.classList).forEach(function(x){if(/^vt-/.test(x)&&want.indexOf(x)<0)h.classList.remove(x)});want.forEach(function(x){h.classList.add(x)});
+   var linked=h.getAttribute('data-psj-linked-surface')==='1';var want=linked?[]:(TXV.__cls||[]).filter(function(x){return x!=='vt-on'||TXV.__on});[].slice.call(h.classList).forEach(function(x){if(/^vt-/.test(x)&&want.indexOf(x)<0)h.classList.remove(x)});want.forEach(function(x){h.classList.add(x)});
    Object.keys(TXV).forEach(function(kv){if(kv.indexOf('--')===0)h.style.setProperty(kv,TXV[kv])})}catch(_){}}
  /* 放開／取消／捲動／切走：把卡片的「按下」狀態清乾淨 */
  (function(){var clr=function(){try{docsAll().forEach(function(d){[].forEach.call(d.querySelectorAll('.vc-dn'),function(e){e.classList.remove('vc-dn')})})}catch(_){}};
@@ -579,7 +579,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
      if(e.closest('#vmPanel,#vpPanel,#vmBox'))continue;var w=e.offsetWidth,hh=e.offsetHeight;if(w<70||hh<36){continue}
      var cs=w0.getComputedStyle(e);e.__vpc=1;if(cs.backgroundImage!=='none'||cs.position==='fixed')continue;var bg=cs.backgroundColor.replace(/^\s*color\(srgb[^)]*\)/i,window.__vcs).match(/[\d.]+/g)||[];if(bg.length>3&&+bg[3]<0.4)continue;
      e.classList.add('vp-card')}
-    glass(d,on&&!TXV.__on&&st.co<100&&!!(st.wp||st.img||st.c||st.co<85));fontPass(d,on&&!!H.style.getPropertyValue('--vp-fc')&&!(function(){try{return isMenu(d.location.pathname)}catch(_){return false}})());txText(d);cgPass(d,on)}catch(_){}})}catch(_){}}
+    glass(d,h.getAttribute('data-psj-linked-surface')!=='1'&&on&&!TXV.__on&&st.co<100&&!!(st.wp||st.img||st.c||st.co<85));fontPass(d,on&&!!H.style.getPropertyValue('--vp-fc')&&!(function(){try{return isMenu(d.location.pathname)}catch(_){return false}})());txText(d);cgPass(d,on)}catch(_){}})}catch(_){}}
  /* v2.21（2026-11-25 Paul：換色後字有時看不到——字跟卡片／背景太接近、淺字配淺底）
     全頁檢查：每個有字的元素，找它實際的底色（不透明的底色，或漸層的平均色；圖片底不猜），對比不到 2.5 倍 → 換成看得清楚的深字或白字。
     有選字色而且夠清楚就用字色。換主題時先全部還原再重算。 */
@@ -903,7 +903,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
     只動接近中性色的卡片；後面是深色的就再深一點（字本來就是淺色）；卡片本來就明顯比後面亮或暗（例：深色面板上的亮按鈕）不動。
     換主題／換顏色時（頁面底色變了）自動重算；原本的底色有記下來，可以還原。 */
  function behind(e){for(var p=e.parentElement,i=0;p&&p!==document.documentElement&&i<40;p=p.parentElement,i++){var g=bgOf(p);if(g)return g}return pageBg()}
- function deepen(e,cs){try{if(e.closest('.gip-top,#vmPanel,#vpPanel,#vmBox'))return;cs=cs||W.getComputedStyle(e);
+ function deepen(e,cs){try{if(e.ownerDocument.documentElement.getAttribute('data-psj-linked-surface')==='1')return;if(e.closest('.gip-top,#vmPanel,#vpPanel,#vmBox'))return;cs=cs||W.getComputedStyle(e);
    var img=cs.backgroundImage;if(img&&img!=='none'&&!/^linear-gradient\(150deg, rgba\(255, 255, 255/.test(img)&&!e.classList.contains('vc3-g'))return;   /* 有自己的圖片／漸層 → 不動 */
    var c=rgb(e.__vcdp?e.__vcdp[2]:cs.backgroundColor);if(!c||c[3]<0.4)return;var b=behind(e),ce=c[3]<1?mix(b,c,c[3]):c;
    var sat=Math.max(ce[0],ce[1],ce[2])-Math.min(ce[0],ce[1],ce[2]);if(sat>48)return;
@@ -920,7 +920,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
     e.classList.add('vc3');if(!hasImg)e.classList.add('vc3-g');if(dk)e.classList.add('vc3-d');
     if(parseFloat(cs.borderLeftWidth)>=3||parseFloat(cs.borderTopWidth)>=3||parseFloat(cs.borderBottomWidth)>=3||parseFloat(cs.borderRightWidth)>=3)e.classList.add('vc3-a');
     if(hh<=340&&w<=760&&!e.querySelector('input,select,textarea,table,iframe,video,canvas')&&!/^(TABLE|TR|TD|FORM|BODY|MAIN|SECTION)$/.test(e.tagName))e.classList.add('vc3-p');deepen(e,cs)}
- function cardsRun(){try{vars();inkCards();
+ function cardsRun(){try{if(H.getAttribute('data-psj-linked-surface')==='1'){[].forEach.call(document.querySelectorAll('.vc3-dp'),function(e){var o=e.__vcdp;if(o){if(o[0])e.style.setProperty('background-color',o[0],o[1]);else e.style.removeProperty('background-color');e.__vcdp=null}e.classList.remove('vc3-dp')});return}vars();inkCards();
    var els=document.querySelectorAll(CSEL),n=0;
    for(var i=0;i<els.length&&n<500;i++){var e=els[i];if(e.__vc3)continue;
     var w=e.offsetWidth,hh=e.offsetHeight;if(!w&&!hh)continue;   /* 還沒顯示的下次再看 */
