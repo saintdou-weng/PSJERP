@@ -183,7 +183,7 @@ function mount(p){
  }g.restore();g.globalAlpha=1;
  // Visible tunnel motion: colored particles travel in depth toward the hole and reverse on outward phases.
  if(idleActive){g.save();g.globalCompositeOperation='screen';const inward=Math.floor(idleTime/12)%2===0,progress=idleTime%12/12,env=Math.pow(Math.sin(Math.PI*progress),2);
- for(let j=0;j<115;j++){let u=(j*.137+idleTime*(inward?.21:-.21)+10)%1;if(u<0)u+=1;let angle=j*2.399963+u*2.8+idleTime*.16,r=35+u*u*470,xx=cx+dx+Math.cos(angle)*r,yy=cy+Math.sin(angle)*r*.86,tail=14+env*54*u,c=palette[j%7];g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+Math.cos(angle)*tail,yy+Math.sin(angle)*tail*.86);g.strokeStyle=c;g.globalAlpha=env*(.15+.65*u);g.lineWidth=.7+2.5*u;g.stroke()}
+ for(let j=0;j<115;j++){let u=(j*.137+idleTime*(inward?-.21:.21)+10)%1;if(u<0)u+=1;let angle=j*2.399963+u*2.8+idleTime*.16,r=35+u*u*470,xx=cx+dx+Math.cos(angle)*r,yy=cy+Math.sin(angle)*r*.86,tail=14+env*54*u,c=palette[j%7];g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+Math.cos(angle)*tail,yy+Math.sin(angle)*tail*.86);g.strokeStyle=c;g.globalAlpha=env*(.15+.65*u);g.lineWidth=.7+2.5*u;g.stroke()}
  g.restore();g.globalAlpha=1}
  }
  if(pref.network!=='universe'){g.globalCompositeOperation='screen';for(let i=0;i<(pref.density==='high'?54:pref.density==='low'?12:27);i++){let a=i*2.399963,rr=38+(i%13)*15,q=project({x:cx+Math.cos(a)*rr,y:cy+Math.sin(a)*rr*1.3,z:100*Math.sin(a*1.4)}),rad=(60+(i%6)*15)*q.k;let c=pref.cloudColor==='random'?(cloudLines[Math.floor(i/3)*7%Math.max(1,cloudLines.length)]?.c||palette[i%7]):pref.palette==='rainbow'?palette[i%7]:color(svg,i);g.globalAlpha=.28+(i%3)*.045;g.drawImage(glowSprite(c),q.x-rad,q.y-rad,rad*2,rad*2)}g.globalCompositeOperation='source-over';g.globalAlpha=1}
