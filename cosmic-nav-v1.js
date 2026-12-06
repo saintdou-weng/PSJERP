@@ -107,10 +107,10 @@ function mount(p){
  let z=1,x=base.x,y=base.y,ax=.22,ay=.18,az=0,raf=0,last=0,clock=0,visible=true,dead=false,suppress=0,dragged=false,gesture=false,pinch=null,autoWait=0;
  const psjIdle=['psjerp','psjhr','psjgas'].includes(location.pathname.toLowerCase().split('/')[1]),idleKey='psj_idle_effects_v1_'+location.pathname.toLowerCase().split('/')[1];
  let effects=true;try{effects=localStorage.getItem(idleKey)!=='off'}catch(_){}
- let idleStart=performance.now(),idleDelay=30000+Math.random()*10000,idleTime=0,idlePulse=0,idleSide=0,idleActive=false;
- function activity(){if(!psjIdle)return;idleStart=performance.now();idleDelay=30000+Math.random()*10000;idleTime=idlePulse=idleSide=0;idleActive=false;dirty=true;wake()}
- function idleState(now,pr,run){if(!psjIdle)return;idleTime=Math.max(0,(now-idleStart-idleDelay)/1000);idleActive=run&&idleTime>0&&!pointers.size;let cycle=Math.floor(idleTime/12),u=(idleTime%12)/12;
- const sign=cycle%2?-1:1;idlePulse=idleActive&&pr.network!=='nebula'?sign*Math.pow(Math.sin(Math.PI*u),2):0;
+ let idleStart=performance.now(),idleDelay=30000+Math.random()*10000,idleTime=0,idlePulse=0,idleSide=0,idleActive=false,cosmicTime=0,cosmicLast=0,cosmicRun=false;
+ function activity(){if(!psjIdle)return;idleStart=performance.now();idleDelay=30000+Math.random()*10000;idleTime=0;idleActive=false;dirty=true;wake()}
+ function idleState(now,pr,run){if(!psjIdle)return;const dt=cosmicLast?Math.min(.12,Math.max(0,(now-cosmicLast)/1000)):0;cosmicLast=now;idleTime=Math.max(0,(now-idleStart-idleDelay)/1000);idleActive=run&&idleTime>0&&!pointers.size;cosmicRun=run&&pr.network==='universe';if(cosmicRun)cosmicTime+=dt*({slow:.65,medium:1,fast:1.5}[pr.speed]||1);let cycle=Math.floor(cosmicTime/8),u=(cosmicTime%8)/8;
+ const sign=cycle%2?-1:1;idlePulse=cosmicRun&&!pointers.size?sign*Math.pow(Math.sin(Math.PI*u),2)*(idleActive?1:.78):0;
  idleSide=pr.dir==='left'?-1:pr.dir==='right'?1:[0,-1,1][cycle%3];p.dataset.psjIdle=idleActive?'active':'waiting';}
  const pointers=new Map();let ordered='',W=0,H=0,DPR=1,dirty=true,lastMotion='',tapNode=null;const sprites=new Map();
  const nodeData=[...svg.children].filter(e=>e.localName==='a'||(e.localName==='g'&&/^translate/.test(e.getAttribute('transform')||''))).map((e,i)=>{const tr=e.getAttribute('transform')||'',a=tr.match(/translate\(\s*([-\d.]+)[ ,]+([-\d.]+)/);if(!a)return null;let X=+a[1],Y=+a[2];return{e,tr,x:X,y:Y,z:depth(X,Y,cx,cy),i}}).filter(Boolean);
@@ -147,7 +147,7 @@ function mount(p){
  button('−','縮小 / Zoom out',()=>zoom(z/1.2,...middle()));bar.append(out);button('+','放大 / Zoom in',()=>zoom(z*1.2,...middle()));button('1:1','還原尺寸及視角 / Reset view',reset);
  const size=d.createElement('select');size.setAttribute('aria-label','圖示大小 / Icon size');for(const n of [.8,1,1.2,1.4,1.6]){let o=d.createElement('option');o.value=n;o.textContent=t('圖示','Icons','រូបតំណាង')+' '+Math.round(n*100)+'%';size.append(o)}size.value=icon;size.onchange=()=>{icon=+size.value;try{localStorage.setItem('psj_cosmic_icon_v8_'+location.pathname,icon)}catch(_){}adjust()};bar.append(size);
  const hint=d.createElement('span');hint.className='osViewHint';bar.append(hint);p.querySelector('.osGraphHeader').after(bar);
- if(psjIdle){const toggle=button('','特效 / Effects',()=>{effects=!effects;try{localStorage.setItem(idleKey,effects?'on':'off')}catch(_){}syncEffects();activity()});toggle.className='psjIdleToggle';function syncEffects(){toggle.textContent=effects?'特效開 / Effects ON':'特效關 / Effects OFF';toggle.setAttribute('aria-pressed',String(effects));p.dataset.psjEffects=effects?'on':'off'}syncEffects();hint.title='待機 30–40 秒後：星雲旋轉；宇宙吸入、推出並回位 / After 30–40 s idle: nebula rotation; universe pull, push and return';
+ if(psjIdle){const toggle=button('','特效 / Effects',()=>{effects=!effects;try{localStorage.setItem(idleKey,effects?'on':'off')}catch(_){}syncEffects();activity()});toggle.className='psjIdleToggle';function syncEffects(){toggle.textContent=effects?'特效開 / Effects ON':'特效關 / Effects OFF';toggle.setAttribute('aria-pressed',String(effects));p.dataset.psjEffects=effects?'on':'off'}syncEffects();hint.title='宇宙持續吸入與放射；待機 30–40 秒後加強，星雲開始旋轉 / Continuous universe flow; stronger after 30–40 s idle; nebula rotation';
  const css=d.getElementById('psj-idle-style-v1')||d.createElement('style');css.id='psj-idle-style-v1';css.textContent='#osGraphHome[data-psj-effects="off"] *{animation-play-state:paused!important} #osGraphHome .psjIdleToggle[aria-pressed="true"]{border-color:#a5e4ff;color:#d7f6ff} #osGraphHome .psjIdleToggle{white-space:normal;min-height:36px}';if(!css.isConnected)d.head.append(css);
  for(const event of ['pointerdown','pointermove','keydown','wheel','touchstart'])d.addEventListener(event,activity,{passive:true,capture:true});}
  function setMode(m){mode=modes.includes(m)?m:'flat';if(!g)mode='flat';sel.value=mode;p.dataset.osView=mode;canvas.hidden=!g;p.dataset.osBioCanvas=g?'1':'0';hint.textContent=mode==='flat'?'雙指／滾輪縮放':mode==='auto'?'自動旋轉 · 雙指縮放移動':'拖曳旋轉 · 雙指縮放移動';try{localStorage.setItem('psj_cosmic_view_v9_'+location.pathname,mode)}catch(_){}if(g)svg.pauseAnimations?.();else{for(const n of nodeData)n.e.setAttribute('transform',n.tr);svg.unpauseAnimations?.()}dirty=true;last=0;wake()}
@@ -174,7 +174,7 @@ function mount(p){
  const pref=getPrefs(),moving=pref.speed!=='off'&&!reduced.matches&&(!psjIdle||effects);offsets=new Map(nodeData.map(n=>{const o=bioOffset(n,cx,cy,clock,pref,moving);if(psjIdle&&idlePulse){const dx=n.x-cx,dy=n.y-cy;o.x+=-dx*.22*idlePulse+idleSide*27*idlePulse;o.y+=-dy*.22*idlePulse;o.z-=110*idlePulse;o.scale*=1-.13*idlePulse}return[n,o]}));
  if(psjIdle&&pref.network==='universe'){
  const phase=idlePulse,dx=idleSide*phase*65,zoom=1+phase*.23;
- g.save();g.translate(cx+dx,cy);g.scale(zoom,zoom);g.rotate(phase*.18);g.drawImage(galaxy(),-530,-530,1060,1060);g.restore();
+ g.save();g.translate(cx+dx,cy);g.scale(zoom,zoom);g.rotate(phase*.18+(cosmicRun?cosmicTime*.045:0));g.drawImage(galaxy(),-530,-530,1060,1060);g.restore();
  // A few luminous anchor ribbons only; keep the galaxy open, not a web of silk.
  g.save();g.globalCompositeOperation='screen';
  for(const n of nodeData){const o=offset(n),q=project({x:n.x+o.x,y:n.y+o.y,z:n.z+o.z}),vx=q.x-cx,vy=q.y-cy,r=Math.hypot(vx,vy);if(r<45)continue;const core=nodeData.find(a=>a.e.classList.contains('osCore')||a.e.classList.contains('osHub')&&Math.hypot(a.x-cx,a.y-cy)<5),co=offset(core),cp=core?project({x:core.x+co.x,y:core.y+co.y,z:core.z+co.z}):project({x:cx,y:cy,z:0}),ex=cp.x,ey=cp.y,c=palette[n.i%7];
@@ -182,8 +182,8 @@ function mount(p){
  for(let b=0;b<3;b++){g.beginPath();g.moveTo(q.x,q.y);g.bezierCurveTo(q.x-vx*.28-vy*.14+b*3,q.y-vy*.28+vx*.14,ex+vx*.22+vy*.14,ey+vy*.22-vx*.14,ex,ey);g.globalAlpha=b===0?.18:.6;g.lineWidth=b===0?9:b===1?2.2:.7;g.stroke()}
  }g.restore();g.globalAlpha=1;
  // Visible tunnel motion: colored particles travel in depth toward the hole and reverse on outward phases.
- if(idleActive){g.save();g.globalCompositeOperation='screen';const inward=Math.floor(idleTime/12)%2===0,progress=idleTime%12/12,env=Math.pow(Math.sin(Math.PI*progress),2);
- for(let j=0;j<115;j++){let u=(j*.137+idleTime*(inward?-.21:.21)+10)%1;if(u<0)u+=1;let angle=j*2.399963+u*2.8+idleTime*.16,r=35+u*u*470,xx=cx+dx+Math.cos(angle)*r,yy=cy+Math.sin(angle)*r*.86,tail=14+env*54*u,c=palette[j%7];g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+Math.cos(angle)*tail,yy+Math.sin(angle)*tail*.86);g.strokeStyle=c;g.globalAlpha=env*(.15+.65*u);g.lineWidth=.7+2.5*u;g.stroke()}
+ if(cosmicRun){g.save();g.globalCompositeOperation='screen';const t=cosmicTime,inward=Math.floor(t/8)%2===0,progress=t%8/8,env=(.38+.62*Math.pow(Math.sin(Math.PI*progress),2))*(idleActive?1:.83),travel=-.25*(inward?progress*8:8-progress*8);
+ for(let j=0;j<115;j++){let u=(j*.137+travel+10)%1;if(u<0)u+=1;let angle=j*2.399963+u*2.8+t*.16,r=35+u*u*470,xx=cx+dx+Math.cos(angle)*r,yy=cy+Math.sin(angle)*r*.86,tail=14+env*54*u,c=palette[j%7];g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+Math.cos(angle)*tail,yy+Math.sin(angle)*tail*.86);g.strokeStyle=c;g.globalAlpha=env*(.15+.65*u);g.lineWidth=.7+2.5*u;g.stroke()}
  g.restore();g.globalAlpha=1}
  }
  if(pref.network!=='universe'){g.globalCompositeOperation='screen';for(let i=0;i<(pref.density==='high'?54:pref.density==='low'?12:27);i++){let a=i*2.399963,rr=38+(i%13)*15,q=project({x:cx+Math.cos(a)*rr,y:cy+Math.sin(a)*rr*1.3,z:100*Math.sin(a*1.4)}),rad=(60+(i%6)*15)*q.k;let c=pref.cloudColor==='random'?(cloudLines[Math.floor(i/3)*7%Math.max(1,cloudLines.length)]?.c||palette[i%7]):pref.palette==='rainbow'?palette[i%7]:color(svg,i);g.globalAlpha=.28+(i%3)*.045;g.drawImage(glowSprite(c),q.x-rad,q.y-rad,rad*2,rad*2)}g.globalCompositeOperation='source-over';g.globalAlpha=1}
