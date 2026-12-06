@@ -338,7 +338,22 @@ table.t.list tr.sel td{background:#FFF7ED}
 .panel.cloud-ask{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;border-color:#93C5FD;background:#EFF6FF}
 @media (max-width:860px){.cloud-badge{order:4;max-width:46vw;overflow:hidden;text-overflow:ellipsis}}
 </style>
-</head><body>
+<style id="psj-mobile-fit-20261206">
+@media(max-width:860px){
+html,body{max-width:100%;overflow-x:clip!important}
+#page,.page,main,.main,#main,#drawer,.drawer,.od-body,.db,.pframe-wrap,.panel,.card,.kpis,.grid2,.grid3,.pkn-box{min-width:0!important;max-width:100%!important;box-sizing:border-box}
+#drawer:not([hidden]){width:100%!important;max-width:100dvw!important;left:0!important;right:0!important;overflow-x:hidden}
+#drawer .dh,#drawer .od-nav,#drawer .sty-head,#drawer .od-acts,.pn-row,.pn-sel{min-width:0!important;max-width:100%!important;flex-wrap:wrap!important}
+#drawer .od-tabs{max-width:100%!important;overflow-x:auto!important;flex-shrink:0}
+#drawer .od-body{overflow-x:hidden!important}
+#drawer .od-body :is(.grid2,.grid3,.kpis,.k4){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#drawer .od-body :is(.grid2,.grid3,.kpis,.k4)>*{min-width:0!important;overflow-wrap:anywhere}
+#drawer .od-body :is(.tbl-wrap,.table-wrap,.table-scroll),#page .tbl-wrap{max-width:100%!important;overflow-x:auto!important;min-width:0!important}
+#drawer .od-body :is(svg.chart,img,canvas),#page svg.chart{max-width:100%!important;height:auto}
+#drawer .od-body :is(h2,h3,h4,p,.small,.muted){overflow-wrap:anywhere}
+iframe.pframe{width:100%!important;max-width:100%!important;min-width:0!important}
+}
+</style></head><body>
 
 <div id="login" class="login" hidden>
   <form class="login-card" id="loginForm" autocomplete="on">
@@ -1540,12 +1555,12 @@ function pnav(k,o={}){
  return h+`</div>`;
 }
 function navDone(k){S(k).page=0;saveNav(k);rerender()}
-function navPt(k,p){const st=S(k);if(p==='C'&&st.pt!=='C'&&st.pt!=='ALL'){const R=rangeOf(st);st.from=ymd(R.from);st.to=ymd(R.to>TODAY?TODAY:R.to)}st.pt=p;st.cmpAnchor=null;
+function navPt(k,p){const st=S(k);if(p==='C'&&st.pt!=='C'&&st.pt!=='ALL'){const R=rangeOf(st);st.from=ymd(R.from);st.to=ymd(R.to>TODAY?TODAY:R.to)}st.pt=p;st.cmpAnchor=null;if(!isDemo()&&!['C','ALL'].includes(p)){const a=latestERPAnchor(k,p);if(a)st.anchor=a;}
  if(p==='M'||p==='Y'){if(st.view==='trend'||st.view==='detail')st.view='list'}else if(p==='ALL'){st.view=st.view==='compare'?'list':st.view}else if(st.view==='list')st.view='detail';navDone(k)}
 function navSet(k,v){if(!v)return;S(k).anchor=v;navDone(k)}
 function navSetC(k,v){if(!v)return;S(k).cmpAnchor=v;navDone(k)}
 function navShift(k,n){const st=S(k);if(st.pt==='C'){const R=rangeOf(st);const span=Math.round((R.to-R.from)/864e5)+1;st.from=ymd(addD(R.from,n*span));st.to=ymd(addD(R.to,n*span))}else st.anchor=ymd(shiftDate(st.pt,parseD(st.anchor)||TODAY,n));navDone(k)}
-function navToday(k){const st=S(k);st.anchor=ymd(TODAY);if(st.pt==='C'){st.from=ymd(new Date(TODAY.getFullYear(),TODAY.getMonth(),1));st.to=ymd(TODAY)}navDone(k)}
+function navToday(k){const st=S(k);st.anchor=(!isDemo()&&latestERPAnchor(k,st.pt))||ymd(TODAY);if(st.pt==='C'){st.from=ymd(new Date(TODAY.getFullYear(),TODAY.getMonth(),1));st.to=ymd(TODAY)}navDone(k)}
 function navView(k,v){S(k).view=v;navDone(k)}
 function navCmp(k,v){const st=S(k);st.cmp=v;if(v==='custom'&&!st.cmpAnchor)st.cmpAnchor=ymd(cmpRange({...st,cmp:'prev'}).from);navDone(k)}
 function drill(k,pt,anchor){const st=S(k);st.pt=pt;st.anchor=anchor;st.view='detail';navDone(k)}
@@ -2081,7 +2096,7 @@ function costBlock(c,o){
 /* ================= dashboard ================= */
 const kfmt=v=>Math.abs(v)>=1e6?fmt(v/1e6,1)+'M':Math.abs(v)>=1000?fmt(v/1000,v>=1e4?0:1)+'k':fmt(v,v<10&&v%1?2:0);
 function niceTop(max){if(max<=0)return 1;const step=Math.pow(10,Math.floor(Math.log10(max)))/2;let top=Math.ceil(max/step)*step;return Math.ceil(top/4/step)*step*4}
-function chartW(full){const vw=window.innerWidth||1200;const page=vw>860?vw-236-48:vw-32;const w=(full||vw<=1100?page:page/2-7)-34;return Math.round(Math.max(320,Math.min(1240,w)))}
+function chartW(full){const vw=window.innerWidth||1200;const page=vw>860?vw-236-48:vw-32;const w=(full||vw<=1100?page:page/2-7)-34;return Math.round(Math.max(230,Math.min(1240,w)))}
 function barChart(vals,labels,unit,o={}){
  const W=o.W||chartW(o.full),H=o.full?250:230,P={l:48,r:12,t:22,b:28}; vals=vals.map(v=>v==null||isNaN(v)?0:v); const top=niceTop(Math.max(...vals,0));
  const iw=W-P.l-P.r, ih=H-P.t-P.b, bw=iw/Math.max(1,vals.length); const y=v=>P.t+ih-(v/top)*ih; const every=Math.ceil(vals.length/Math.max(4,Math.floor(W/56)));
@@ -2698,7 +2713,7 @@ function rerender(){
 function go(k){if(location.hash!=='#'+k)location.hash=k;else route()}
 function route(){
  let h=decodeURIComponent((location.hash||'#dashboard').slice(1)); SOLO=h.startsWith('solo-'); if(SOLO)h=h.slice(5);
- CUR=(RENDER[h]||CFG[h])?h:'dashboard'; document.body.classList.toggle('solo',SOLO);
+ const next=(RENDER[h]||CFG[h])?h:'dashboard';if(next!==CUR&&ST[next]&&!['C','ALL'].includes(ST[next].pt)&&!isDemo()){const a=latestERPAnchor(next,ST[next].pt);if(a)ST[next].anchor=a;}CUR=next; document.body.classList.toggle('solo',SOLO);
  $('#rail').classList.remove('open'); closeDrawer(); rerender(); window.scrollTo(0,0);
  document.title=SOLO?`${t(CUR)} · VRT ERP`:'VRT ERP';
 }
@@ -3008,10 +3023,19 @@ function periodKeys(k){
   srcs.forEach(s=>{groupBy(s,'M').forEach((v,key)=>{if(/^Y/.test(key))set.add(key.slice(1));else{set.add(key);set.add(key.slice(0,4))}})})}
  GC.set(ck,set); return set}
 function latestKey(k){const cm=monthKey(TODAY),cy=String(TODAY.getFullYear());const ks=[...periodKeys(k)].filter(x=>x.length===7&&x<=cm).sort();const ys=[...periodKeys(k)].filter(x=>x.length===4&&x<=cy).sort();if(ks.length&&(!ys.length||ks[ks.length-1].slice(0,4)>=ys[ys.length-1]))return ks[ks.length-1];return ys.length?ys[ys.length-1]:(ks.length?ks[ks.length-1]:null)}
+function latestERPDate(k){
+ const ds=new Set((PM[k]?.metrics||[]).map(m=>m.src).filter(Boolean));const cfg=CFG[k],max=ymd(TODAY);let best='';
+ const add=v=>{const d=String(v||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=max&&d>best)best=d};
+ if(SNAPK[k]){const [ds,sn]=SNAPK[k];Object.keys(DB[sn]||{}).forEach(add);add(DB.asof?.[ds])}
+ for(const name of ds){const src=SRCS[name];if(src)for(const r of src.rows())add(src.date(r))}
+ if(!ds.size&&cfg?.date)for(const r of live(cfg.data()))add(r[cfg.date]);
+ return best||null;
+}
+function latestERPAnchor(k,pt){const d=latestERPDate(k);if(d)return d;const lk=latestKey(k);return lk&&pt!=='D'&&pt!=='W'?(lk.length===7?lk+'-01':lk+'-01-01'):null}
 function initST(k){
  const saved=LS.get('psjerp_nav6_'+k,null);
  const st=Object.assign({pt:'M',anchor:ymd(TODAY),view:'list',cmp:'prev',cmpAnchor:null,from:ymd(new Date(TODAY.getFullYear(),TODAY.getMonth(),1)),to:ymd(TODAY),from2:'',to2:'',q:'',page:0,cust:'',onlyDiff:false},saved||{});
- if(!saved&&!isDemo()){const lk=latestKey(k);if(lk){if(lk.length===7){st.anchor=lk+'-01';}else{st.pt='Y';st.anchor=lk+'-01-01'}}}
+ if(!isDemo()&&!['C','ALL'].includes(st.pt)){const a=latestERPAnchor(k,st.pt);if(a)st.anchor=a;}
  return st}
 function noDataHint(k){
  if(isDemo())return ''; const st=S(k); if(st.pt==='ALL'||st.pt==='C')return ''; const R=rangeOf(st); const ks=periodKeys(k); if(!ks.size)return '';
@@ -7058,5 +7082,5 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 })();
 </script>
 <script src="cosmic-nav-v1.js?v=20261206.8" defer></script>
-<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-liquid-nav.js?v=20261206.4" defer></script>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-liquid-nav.js?v=20261206.5" defer></script>
 </body></html>
