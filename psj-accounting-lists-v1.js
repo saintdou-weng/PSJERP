@@ -30,22 +30,64 @@
  window.wipMonthOpen=m=>{if(!/^\d{4}-\d\d$/.test(m))return;const st=S('wip');st.pt='M';st.anchor=m+'-01';if(window.WIPV){WIPV.q='';WIPV.f='';WIPV.tab='detail';}navDone('wip');};
  T['prod-close']=['製單結案','Production order closed list','បញ្ជីបិទការបញ្ជាផលិតកម្ម'];T.sub_prod_close=['會計製單結案月報：依實際結案日期比較，不覆寫 ERP 製單主檔。','Monthly production-order closing report, grouped by actual close date; no ERP master overwrite.'];
  const oldmod=MODS.findIndex(x=>x[0]==='ordercenter');MODS.splice(oldmod>=0?oldmod+1:0,0,['prod-close','📋','g_order','prod']);
- let cYear='',cMonth='',cQuery='',cLimit=100,eYear='',eMonth='';
- window.closeYear=v=>{cYear=v;cMonth='';cLimit=100;rerender();};window.closeMonth=v=>{cMonth=v;cLimit=100;rerender();};window.closeQuery=v=>{cQuery=v;cLimit=100;rerender();};window.closeMore=()=>{cLimit+=100;rerender();};
+ let cView='month',cYear='',cMonth='',cDay='',cQuery='',cLimit=100,eYear='',eMonth='';
+ window.closeView=v=>{cView=v;cYear='';cMonth='';cDay='';cLimit=100;rerender();};
+ window.closeYear=v=>{cYear=v;cMonth='';cDay='';cLimit=100;rerender();};
+ window.closeMonth=v=>{cView='month';cYear='';cMonth=v;cDay='';cLimit=100;rerender();};
+ window.closeDay=v=>{cDay=v;cLimit=100;rerender();};
+ window.closeQuery=v=>{cQuery=v;cLimit=100;rerender();};
+ window.closeMore=()=>{cLimit+=100;rerender();};
  window.expYear=v=>{eYear=v;eMonth='';rerender();};window.expMonth=v=>{eMonth=v;rerender();};
  const selYear=(years,val,fn)=>'<select class="inp" style="width:auto" onchange="'+fn+'(this.value)">'+years.map(y=>'<option '+(y===val?'selected':'')+'>'+esc(y)+'</option>').join('')+'</select>';
  const table=(head,rows)=>'<div class="tbl-wrap"><table class="t"><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
  const td=(v,i)=>'<td'+(i?' class="r"':'')+'>'+esc(v==null?'—':String(v))+'</td>';
  const toNum=v=>v==null?'—':fmt(v),toMoney=v=>v==null?'—':money(v,2);
  const CHEAD=['Month','Closed orders','Customers','Styles','Order qty','Cutting pcs','FG in','Adjustment','Transfer','WIP loss'];
- function cSummary(a){return [...new Set(a.map(r=>r.period))].sort().reverse().map(m=>{const r=monthData(a,m);return [m,new Set(r.map(x=>x.my_no)).size,new Set(r.map(x=>x.cust).filter(Boolean)).size,new Set(r.map(x=>x.style).filter(Boolean)).size,...['qty','prod_qty','fg_qty','adj_qty','transfer_qty','loss'].map(k=>sumN(r,k))];});}
- window.closeExport=()=>saveExcel('Production_Closed_'+cYear+'.xlsx',CHEAD,cSummary(refs().filter(x=>x.period.startsWith(cYear+'-'))));
- window.closeDetailExport=()=>saveExcel('Production_Closed_Detail_'+cMonth+'.xlsx',['Self key','Customer','Style','Order date','Closed date','Order qty','Cutting pcs','FG in','Adjustment','Transfer','WIP loss','Remark'],monthData(refs(),cMonth).map(r=>['my_no','cust','style','order_date','closed_date','qty','prod_qty','fg_qty','adj_qty','transfer_qty','loss','remark'].map(k=>r[k])));
- RENDER['prod-close']=function(){const all=refs(),years=[...new Set(all.map(r=>r.period.slice(0,4)))].sort().reverse();let h=pageHead('prod-close','<button class="btn pri sm" onclick="go(\'smart-import\')">🧠 '+L('智慧匯入','Smart import')+'</button>');if(!years.length)return h+'<div class="panel empty">'+L('尚未匯入製單結案月報。可從首頁拖放原 MSG 或 Excel。','No closing reports yet. Drop the original MSG or Excel into Smart Import.')+'</div>';
-  if(!years.includes(cYear))cYear=years[0];const S=cSummary(all.filter(r=>r.period.startsWith(cYear+'-')));if(!S.some(r=>r[0]===cMonth))cMonth=S[0][0];
-  h+='<div class="panel"><div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><h2>'+L('月別製單結案','Monthly closed production orders')+'</h2>'+selYear(years,cYear,'closeYear')+'<button class="btn sm" onclick="closeExport()">⬇ Excel</button></div>'+table([L('月份','Month'),L('結案製單','Closed orders'),L('客戶','Customers'),L('款式','Styles'),L('訂單件數','Order qty'),L('生產件數','Cut pcs'),L('累計入庫','FG in'),L('調整','Adjustment'),L('調撥','Transfer'),'WIP loss'],S.map(r=>'<tr class="click" '+(r[0]===cMonth?'style="font-weight:bold;background:var(--surface-2)" ':'')+'onclick="closeMonth(\''+r[0]+'\')">'+r.map((v,i)=>td(i?fmt(v):v,i)).join('')+'</tr>'))+'</div>';
-  const rows=monthData(all,cMonth).filter(r=>!cQuery||[r.my_no,r.cust,r.style,r.remark].join(' ').toLowerCase().includes(cQuery.toLowerCase())).sort((a,b)=>b.closed_date.localeCompare(a.closed_date)||a.my_no.localeCompare(b.my_no));
-  h+='<div class="panel mt"><div class="toolbar" style="flex-wrap:wrap"><h2>'+esc(cMonth)+' · '+L('結案明細','Closing detail')+'</h2><input class="inp" type="search" placeholder="'+L('搜尋自編單號／客戶／款式','Search order / customer / style')+'" value="'+esc(cQuery)+'" onchange="closeQuery(this.value)"><button class="btn sm" onclick="closeDetailExport()">⬇ Excel</button></div>'+table([L('自編單號','Self key'),L('客戶','Customer'),L('款式','Style'),L('接單日','Received'),L('結案日','Closed'),L('訂單件數','Order qty'),L('生產件數','Cut pcs'),L('入庫','FG in'),L('調整','Adj.'),L('調撥','Transfer'),'WIP loss',L('備註','Remark')],rows.slice(0,cLimit).map(r=>'<tr>'+[r.my_no,r.cust,r.style,r.order_date,r.closed_date,toNum(r.qty),toNum(r.prod_qty),toNum(r.fg_qty),toNum(r.adj_qty),toNum(r.transfer_qty),toNum(r.loss),r.remark].map((v,i)=>td(v,i>=5&&i<=10)).join('')+'</tr>'))+(rows.length>cLimit?'<button class="btn sm" onclick="closeMore()">'+L('更多','More')+' ('+(rows.length-cLimit)+')</button>':'')+'</div>';return h;};
+ const summaryKeys=['qty','prod_qty','fg_qty','adj_qty','transfer_qty','loss'];
+ function cSummary(records,key){
+   const periods=new Map();
+   for(const r of records){const period=key(r);if(!period)continue;if(!periods.has(period))periods.set(period,[]);periods.get(period).push(r);}
+   return [...periods.keys()].sort().reverse().map(period=>{
+     const rows=periods.get(period);
+     const distinct=k=>new Set(rows.map(r=>r[k]).filter(Boolean)).size;
+     return [period,distinct('my_no'),distinct('cust'),distinct('style'),...summaryKeys.map(k=>sumN(rows,k))];
+   });
+ }
+ const validClosed=()=>refs().filter(r=>/^\d{4}-(0[1-9]|1[0-2])$/.test(r.period));
+ const monthly=rows=>cSummary(rows,r=>r.period);
+ const yearly=rows=>cSummary(rows,r=>r.period.slice(0,4));
+ const daily=rows=>cSummary(rows,r=>/^\d{4}-\d{2}-\d{2}$/.test(r.closed_date)?r.closed_date:'');
+ const cScope=rows=>cView==='year'?rows.filter(r=>r.period.startsWith(cYear+'-')):monthData(rows,cMonth);
+ const dKeys=['my_no','cust','style','order_date','closed_date','qty','prod_qty','fg_qty','adj_qty','transfer_qty','loss','remark'];
+ const dHead=['Self key','Customer','Style','Order date','Closed date','Order qty','Cutting pcs','FG in','Adjustment','Transfer','WIP loss','Remark'];
+ window.closeExport=()=>saveExcel('Production_Closed_'+cView+'.xlsx',[cView==='year'?'Year':'Month',...CHEAD.slice(1)],cView==='year'?yearly(validClosed()):monthly(validClosed()));
+ window.closeDetailExport=()=>saveExcel('Production_Closed_Detail_'+(cDay||cMonth||cYear)+'.xlsx',dHead,cScope(validClosed()).filter(r=>!cDay||r.closed_date===cDay).map(r=>dKeys.map(k=>r[k])));
+ function closePeriodRows(head,rows,fn,selected){
+   const labels=[head,L('結案製單','Closed orders'),L('客戶','Customers'),L('款式','Styles'),L('訂單件數','Order qty'),L('生產件數','Cut pcs'),L('累計入庫','FG in'),L('調整','Adjustment'),L('調撥','Transfer'),'WIP loss'];
+   return table(labels,rows.map(([period,...values])=>`<tr class="click" onclick="${fn}('${period}')" ${period===selected?'style="font-weight:bold;background:var(--surface-2)"':''}><td><button type="button" class="btn sm" aria-pressed="${period===selected}">${esc(period)}</button></td>${values.map(v=>td(fmt(v),true)).join('')}</tr>`));
+ }
+ RENDER['prod-close']=function(){
+   const all=validClosed(),months=monthly(all),years=yearly(all),yearMode=cView==='year';
+   let h=pageHead('prod-close','<button class="btn pri sm" onclick="go(\'smart-import\')">🧠 '+L('智慧匯入','Smart import')+'</button>');
+   if(!months.length)return h+'<div class="panel empty">'+L('尚未匯入製單結案月報。可從首頁拖放原 MSG 或 Excel。','No closing reports yet. Drop the original MSG or Excel into Smart Import.')+'</div>';
+   if(yearMode){if(!years.some(r=>r[0]===cYear))cYear=years[0][0];}
+   else if(!months.some(r=>r[0]===cMonth))cMonth=months[0][0];
+   const monthLabel=L('月','Month'),yearLabel=L('年','Year'),scope=cScope(all);
+   h+=`<div class="panel" data-own-period-view><div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><h2>${yearMode?L('年度製單結案','Annual closed production orders'):L('月別製單結案','Monthly closed production orders')}</h2><div class="toolbar"><button class="btn sm ${yearMode?'':'pri'}" onclick="closeView('month')" aria-pressed="${!yearMode}">${monthLabel}</button><button class="btn sm ${yearMode?'pri':''}" onclick="closeView('year')" aria-pressed="${yearMode}">${yearLabel}</button><button class="btn sm" onclick="closeExport()">⬇ Excel</button></div></div>`;
+   h+=closePeriodRows(yearMode?L('年度','Year'):L('月份','Month'),yearMode?years:months,yearMode?'closeYear':'closeMonth',yearMode?cYear:cMonth)+'</div>';
+   const parts=yearMode?monthly(scope):daily(scope);
+   if(parts.length){
+     h+=`<div class="panel mt" data-own-period-view><div class="toolbar"><h2>${esc(yearMode?cYear:cMonth)} · ${yearMode?L('每月結案','Closings by month'):L('每日結案','Closings by day')}</h2>${cDay?'<button class="btn sm" onclick="closeDay(\'\')">'+L('整月','Whole month')+'</button>':''}</div>`;
+     h+=closePeriodRows(yearMode?L('月份','Month'):L('結案日','Closed date'),parts,yearMode?'closeMonth':'closeDay',cDay)+'</div>';
+   }
+   const query=cQuery.toLowerCase();
+   const rows=scope.filter(r=>(!cDay||r.closed_date===cDay)&&(!query||[r.my_no,r.cust,r.style,r.remark].join(' ').toLowerCase().includes(query))).sort((a,b)=>txt(b.closed_date).localeCompare(txt(a.closed_date))||txt(a.my_no).localeCompare(txt(b.my_no)));
+   const labels=[L('自編單號','Self key'),L('客戶','Customer'),L('款式','Style'),L('接單日','Received'),L('結案日','Closed'),L('訂單件數','Order qty'),L('生產件數','Cut pcs'),L('入庫','FG in'),L('調整','Adj.'),L('調撥','Transfer'),'WIP loss',L('備註','Remark')];
+   h+=`<div class="panel mt" data-own-period-view><div class="toolbar" style="flex-wrap:wrap"><h2>${esc(cDay||(yearMode?cYear:cMonth))} · ${L('結案明細','Closing detail')} · ${fmt(rows.length)} ${L('筆','records')}</h2><input class="inp" type="search" placeholder="${L('搜尋自編單號／客戶／款式','Search order / customer / style')}" value="${esc(cQuery)}" onchange="closeQuery(this.value)"><button class="btn sm" onclick="closeDetailExport()">⬇ Excel</button></div>`;
+   h+=table(labels,rows.slice(0,cLimit).map(r=>'<tr>'+dKeys.map((k,i)=>td(i>=5&&i<=10?toNum(r[k]):r[k],i>=5&&i<=10)).join('')+'</tr>'));
+   if(rows.length>cLimit)h+=`<button class="btn sm" onclick="closeMore()">${L('更多','More')} (${fmt(rows.length-cLimit)})</button>`;
+   return h+'</div>';
+ };
  const EHEAD=['Month','Direct labor USD','Manufacturing overhead USD','Total manufacturing cost USD','MoM %','Associates','Work days','PV USD'];
  function expenseRows(all){return all.slice().sort((a,b)=>b.period.localeCompare(a.period)).map(r=>{const d=num(r.directLabor),o=num(r.overhead),v=num(r.totalCost),t=v==null&&d!=null&&o!=null?d+o:v;const m=r.period,previous=ymd(new Date(+m.slice(0,4),+m.slice(5)-2,1)).slice(0,7),pr=all.find(x=>x.period===previous);const pt=pr?num(pr.totalCost)??(num(pr.directLabor)!=null&&num(pr.overhead)!=null?num(pr.directLabor)+num(pr.overhead):null):null;return [m,d,o,t,t!=null&&pt?(t-pt)/pt*100:null,num(r.associates),num(r.workDays),num(r.pv)];});}
  window.expExport=()=>saveExcel('Factory_Expense_'+eYear+'.xlsx',EHEAD,expenseRows(exp()).filter(r=>r[0].startsWith(eYear+'-')));
@@ -63,7 +105,7 @@
  window.accountingQueueConfirm=async i=>{if(busy||!q[i]||q[i].done)return;const x=q[i];if(x.errors?.length)return;busy=true;try{
   if(x.kind==='close'){if(!confirm(L('確認依結案日期匯入 '+x.rows.length+' 筆？同一月份及自編單號去重，不改 ERP 主檔。','Import '+x.rows.length+' closed rows? Merge by month and self key; ERP master unchanged.')))return;
    const periods=[...new Set(x.rows.map(r=>r.period))];for(const m of periods){const merged=new Map(monthData(refs(),m).map(r=>[r.my_no,r]));for(const r of monthData(x.rows,m))merged.set(r.my_no,r);const records=[...merged.values()].map(r=>{const z={...r};for(const k of ['id','import_key','source_record_id','source_system','source_file','import_batch_id','synced_at','deleted_at'])delete z[k];return z;});refImport('prodclose_'+m,records,{file:x.name,label:'Production closed '+m});}
-   x.done='local';cYear=periods.slice().sort().pop().slice(0,4);cMonth=periods.slice().sort().pop();toast(L('已儲存結案月報；雲端狀態依同步確認','Closing report saved; check cloud sync status'));go('prod-close');
+   x.done='local';cView='month';cYear='';cMonth='';cDay='';cLimit=100;toast(L('已儲存結案月報；雲端狀態依同步確認','Closing report saved; check cloud sync status'));go('prod-close');
   }else if(x.kind==='wip'||x.kind==='expense'){await sendToAcc([x.f],x.kind);x.done='handoff';}
  }catch(e){toast(String(e.message||e));}finally{busy=false;if(CUR==='smart-import')rerender();}};
  const oldI=RENDER['smart-import'];RENDER['smart-import']=function(){let h=oldI.apply(this,arguments);if(!q.length)return links()+h;const panel='<div class="panel mt"><h2>'+L('會計／製單結案匯入佇列','Accounting / closing import queue')+'</h2><p class="hint">'+L('依實際工作表辨識。WIP、製造費用交由原 ACC 匯入及雲端；製單結案按月合併，確認後才儲存。','Recognised by workbook structure. WIP and expense go through existing ACC import; closing reports merge by month after confirmation.')+'</p>'+table([L('檔案','File'),L('目的地','Destination'),L('核對','Check'),L('操作','Action')],q.map((x,i)=>'<tr>'+td(x.name)+td(kinds[x.kind]||'Error')+td(x.errors?.length?x.errors.join(' / '):x.kind==='close'?x.rows.length+' rows · '+[...new Set(x.rows.map(r=>r.period))].join(', ')+' · '+fmt(sumN(x.rows,'qty'))+' pcs':L('已辨識，交原匯入器核對','Recognised; original importer verifies'))+'<td>'+(x.done?esc(x.done==='local'?L('已本機儲存；雲端待核','Saved locally; verify cloud'):L('已交 ACC；核對匯入結果','Handed to ACC; verify import')):'<button class="btn sm pri" '+(busy||x.errors?.length?'disabled ':'')+'onclick="accountingQueueConfirm('+i+')">'+L('確認匯入','Confirm import')+'</button>')+' <button class="btn sm" onclick="accountingQueueRemove('+i+')">✕</button></td></tr>'))+'</div>';return links()+panel+h;};
