@@ -5840,7 +5840,7 @@ init();
   if(!force&&!stale)return ACC.state; if(ACC.loading)return ACC.loading;
   ACC.loading=(async()=>{ try{ const r=await fetch(ACC_GAS+'?action=pull&tool=vrt_acc&_='+Date.now(),{cache:'no-store',redirect:'follow',referrerPolicy:'no-referrer'}); const d=JSON.parse(await r.text());
     const p=d&&d.data&&d.data.schema==='vrt-flow-cost'?d.data:d&&d.payload&&d.payload.schema==='vrt-flow-cost'?d.payload:d&&d.data&&d.data.data&&d.data.data.schema==='vrt-flow-cost'?d.data.data:null;
-    if(p&&p.state&&p.state.periods){ ACC.state=p.state; ACC.at=new Date().toISOString(); ACC.err=''; try{await IDB.set(ACC_KEY,{state:ACC.state,at:ACC.at})}catch(e){} GC.clear(); try{COSTC.clear()}catch(e){} if(['labor','costing','factory-cost','dashboard','reports','stylepl'].includes(CUR))rerender() }
+    if(p&&p.state&&p.state.periods){ ACC.state=p.state; ACC.at=new Date().toISOString(); ACC.err=''; try{await IDB.set(ACC_KEY,{state:ACC.state,at:ACC.at})}catch(e){} GC.clear(); try{COSTC.clear()}catch(e){} if(['labor','costing','factory-cost','dashboard','reports','stylepl','wip','acc-expense'].includes(CUR))rerender() }
    }catch(e){ ACC.err=String(e.message||e); console.warn('ACC pull',e) } finally{ ACC.loading=null } return ACC.state })();
   return ACC.loading };
  const accMod=(p,m)=>{ const e=ACC.state&&ACC.state.periods&&ACC.state.periods[p]; const x=e&&e.modules&&e.modules[m]; if(!x||(x.meta&&x.meta.deleteIntent))return null; if(ACC.state.tombstones&&ACC.state.tombstones.periods&&ACC.state.tombstones.periods[p])return null; return x };
@@ -6342,7 +6342,7 @@ init();
   const all=accRows('wip').filter(r=>/^\d{4}-\d\d$/.test(r.period)); const months=[...new Set(all.map(r=>r.period))].sort();
   let h=pageHead('wip')+pnav('wip',{snapshot:true,asof:ymd(asof)});
   if(!months.length){ return h+`<div class="panel empty"><h2>⏳ ${A.loading?Lx('正在讀會計 WIP…','Loading accounting WIP…'):Lx('還讀不到會計 WIP','Accounting WIP not available yet')}</h2><p class="small muted">${A.err?esc(A.err):Lx('資料來自 ACC Flow 每月 WIP 檔；讀到後這頁會自動顯示。','Data comes from the monthly ACC Flow WIP file; this page fills in automatically once loaded.')}</p></div>` }
-  const use=months.includes(ym)?ym:(months.filter(m=>m<=ym).pop()||months[months.length-1]);
+  const use=months.includes(ym)?ym:months.filter(m=>m<=ym).pop();if(!use)return h+`<p class="note info">${Lx('所選期間以前沒有會計 WIP 月結資料。','No accounting WIP snapshot exists at or before the selected period.')}</p>`;
   const rows=all.filter(r=>r.period===use), pi=months.indexOf(use), prev=pi>0?all.filter(r=>r.period===months[pi-1]):[];
   const T=a=>({amt:sum(a,r=>n0(r.wipAmount)),qty:sum(a,r=>n0(r.wipQty)),fab:sum(a,r=>n0(r.fabricAmount)),trim:sum(a,r=>n0(r.trimAmount))});
   const t1=T(rows), t0=T(prev);
@@ -6351,8 +6351,12 @@ init();
   if(use!==ym)h+=`<p class="note info small">📅 ${esc(ym)} ${Lx('還沒有會計 WIP（會計每月結帳後才有），先顯示最近一個月：','has no accounting WIP yet (it arrives after month-end closing); showing the latest month:')} <b>${esc(use)}</b></p>`;
   /* ── KPI ── */
   const pw=PW.d&&PW.d.cutNotSewn!=null?PW.d:null;
-  h+=`<div class="kpis">${kpi('💰 '+Lx('會計 WIP 金額','Accounting WIP value'),money(t1.amt,0),'',dl(t1.amt,t0.amt)||Lx('月結 ','Month-end ')+esc(use))}${kpi('🧵 '+Lx('會計 WIP 件數','Accounting WIP pcs'),fmt(t1.qty),t('pcs'),dl(t1.qty,t0.qty))}${kpi('🧾 '+Lx('在製訂單','Orders in WIP'),fmt(rows.length),'',fmt(custs.size)+Lx(' 個客戶・',' customers · ')+fmt(stys.size)+Lx(' 款',' styles'))}${kpi('🧶 '+Lx('布料／輔料','Fabric / trims'),money(t1.fab,0),'',Lx('輔料 ','Trims ')+money(t1.trim,0))}${kpi('✂️ '+Lx('生產：已裁未縫','Production: cut, not sewn'),pw?fmt(pw.cutNotSewn):'—',pw?t('pcs'):'',pw?Lx('生產日報 ','Daily report ')+esc(PW.date):(PW.busy?Lx('讀取中…','Loading…'):Lx('生產日報還沒有這個數字','not in the daily report yet')))}</div>
-  <p class="small muted" style="margin:6px 2px 0">${Lx('金額和件數分開看，不相加。會計 WIP＝ACC Flow 月結檔；已裁未縫＝生產平台日報，兩個日期不同，不直接相減。','Value and pieces are shown separately. Accounting WIP = ACC Flow month-end file; cut-not-sewn = production daily report. Different dates, so not subtracted.')}</p>`;
+  const yr=String(asof.getFullYear()), listMonths=months.filter(m=>m.startsWith(yr+'-')).reverse(), ms=listMonths.length?listMonths:[use];
+  const tr=ms.map(m=>{const rr=all.filter(r=>r.period===m),v=T(rr),prevM=months[months.indexOf(m)-1], pv=prevM?T(all.filter(r=>r.period===prevM)):null;
+    const calendarPrev=new Date(+m.slice(0,4),+m.slice(5)-2,1), prevKey=ymd(calendarPrev).slice(0,7);const delta=pv&&prevM===prevKey&&pv.amt?((v.amt-pv.amt)/pv.amt*100):null;
+    return '<tr class="click" '+(m===use?'style="background:var(--surface-2);font-weight:700" ':'')+'onclick="wipMonthOpen(\''+m+'\')"><td class="lead">'+esc(m)+'</td><td class="r">'+fmt(rr.length)+'</td><td class="r">'+fmt(new Set(rr.map(r=>r.customer).filter(Boolean)).size)+'</td><td class="r">'+fmt(new Set(rr.map(r=>ks(r.style)).filter(Boolean)).size)+'</td><td class="r">'+fmt(v.qty)+'</td><td class="r"><b>'+money(v.amt,2)+'</b></td><td class="r">'+money(v.fab,2)+'</td><td class="r">'+money(v.trim,2)+'</td><td class="r">'+(delta==null?'—':(delta>0?'+':'')+fmt(delta,1)+'%')+'</td></tr>';});
+  h+='<div class="panel mt"><div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><h2>'+Lx('月別 WIP 報表','Monthly WIP report')+'</h2><button class="btn sm" onclick="wipMonthExport('+yr+')">'+Lx('⬇ 匯出 Excel','⬇ Export Excel')+'</button></div><p class="hint">'+Lx('點月份看客戶、款式及訂單明細。月結是時點值，不跨月加總；月比僅比較相鄰有資料的月份。','Select a month to see customers, styles and order detail. Month-end balances are snapshots, not cumulative totals; changes compare adjacent calendar months.')+'</p><div class="tbl-wrap"><table class="t"><thead><tr>'+[Lx('月份','Month'),Lx('在製列數','WIP rows'),Lx('客戶數','Customers'),Lx('款式數','Styles'),Lx('WIP 件數','WIP pcs'),Lx('WIP 金額 USD','WIP value USD'),Lx('布料 USD','Fabric USD'),Lx('輔料 USD','Trims USD'),Lx('金額月比','Value MoM')].map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+tr.join('')+'</tbody></table></div></div>';
+  h+='<p class="small muted">'+Lx('生產已裁未縫（獨立日報）：','Production cut-not-sewn (separate daily report): ')+(pw?fmt(pw.cutNotSewn)+' '+t('pcs')+' · '+esc(PW.date):'—')+' · '+Lx('不可與會計 WIP 跨日期相減。','Do not subtract from accounting WIP across different dates.')+'</p>';
   /* ── 資料連動檢查 ── */
   const byOd=new Map(live(DB.orders).map(o=>[String(o.od_no||'').trim().toUpperCase(),o]));
   const hit=r=>byOd.get(String(r.orderNo||'').trim().toUpperCase())||null;
@@ -7090,4 +7094,5 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 </script>
 <script src="cosmic-nav-v1.js?v=20261206.8" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-liquid-nav.js?v=20261206.23" defer></script>
+<script src="psj-accounting-lists-v1.js?v=20261207.1"></script>
 </body></html>
