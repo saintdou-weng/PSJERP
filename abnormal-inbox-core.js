@@ -57,5 +57,28 @@
   if(same.length===1&&cases.some(r=>r.id===same[0]))return {caseId:same[0],confidence:'medium',reason:'標題相同，需確認是否同一問題'};
   return {caseId:'',confidence:'low',reason:explicit.length>1||thread.length>1||same.length>1?'有多個可能案件，請選擇':'建議建立新案件'};
  }
- g.AbnormalImportCore={analyze,match,normalizeSubject,sourceDate,summarize,clean};
+
+ // A positive evidence gate, separate from category keywords. Missing documents alone are not an incident.
+ const evidence=/再次(?:故障|損壞)|反覆(?:故障|損壞)|故障|損壞|停業|停產|停供|漲價|涨价|價格上漲|价格上涨|供應風險|供货风险|客訴|色差|色花|不良|缺料|遲交|延誤|短缺|數量不符|数量不符|不一致|超標|異常[：:]|異常事件|\b(?:breakdown|broken|defective|complaint|shortage|mismatch|overdue|delay(?:ed)?|price increase|cease operations|out of spec|failed)\b/i;
+ const routine=/屬正常|属于正常|正常(?:布料|採購|采购|流程)|並非客訴|并非客诉|not a complaint|routine purchase|normal purchase/i;
+ function analyzeEvidence(source){
+  const result=analyze(source),text=clean(source.text),subject=clean(source.subject),lines=text.split(/\n+/);
+  const factual=lines.filter(x=>!/^\s*(?:來源|source|建議|建议|主管追蹤|資料限制|建议系统|建議系統)/i.test(x)&&!/若.*(?:故障|延誤|客訴)|如.*(?:故障|延誤|客訴)|沒有.*(?:客訴|異常)|並非.*(?:客訴|異常)|未確認.*(?:故障台數|故障的確切台數)/i.test(x)||evidence.test(x.replace(/(?:未確認|未确认).*?(?:故障台數|故障的確切台數)/g,'')));
+  const found=factual.filter(x=>evidence.test(x)&&!routine.test(x));
+  const explicit=evidence.test(subject)||found.length>0;
+  result.abnormal=explicit;result.confidence=explicit&&!result.date.inferred&&!result.titleOnly?'medium':'low'; // no unsupervised case creation from heuristic alone
+  result.review=explicit?'有異常線索，核對事件與影響後入庫':routine.test(text)?'正常業務；不列異常':'未找到明確事件；待核對，不自動建案';
+  if(/鈕扣|纽扣|標籤|标签|button|label|布料|fabric/i.test(subject))result.category='material';
+  if(/打號機|打号机|機台|機器|設備|labeller|labeler|machine/i.test(subject))result.category='equipment';
+  if(explicit&&found.length)result.summary=found.slice(0,4).join('\n').slice(0,1800);
+  return result;
+ }
+ function splitReport(source){
+  const lines=clean(source.text).split(/\n/),heads=[];
+  for(let i=0;i<lines.length;i++){const t=lines[i].trim();if(/^(?:0[1-9]|[1-9]\d)[\s.、．]+.{3,150}$/.test(t)&&/｜|／|：|:/.test(t))heads.push(i);}
+  if(heads.length<2)return [source];
+  return heads.map((start,i)=>{let end=heads[i+1]??lines.length;for(let j=start+1;j<end;j++)if(/^(?:主管追蹤清單|主管追踪清单|資料限制與核對說明|建议系统归档位置|建議系統歸檔位置)\s*$/.test(lines[j].trim())){end=j;break}
+   return {...source,subject:lines[start].trim().replace(/^\d+\s*[.、．]?\s*/,''),text:lines.slice(start+1,end).join('\n'),reportSection:i+1,reportTitle:source.subject};});
+ }
+ g.AbnormalImportCore={analyze:analyzeEvidence,splitReport,match,normalizeSubject,sourceDate,summarize,clean};
 })(typeof window==='undefined'?globalThis:window);
