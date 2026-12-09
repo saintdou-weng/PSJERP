@@ -158,17 +158,33 @@
   const st = state(), scope = st.scope || 'formal', all = allCases();
   return `<div class="toolbar"><div class="seg">${[['formal', L('正式異常', 'Formal')], ['internal', L('內部異常', 'Internal')]].map(([k, title]) => `<button class="${scope === k ? 'on' : ''}" onclick="AbnormalManager.scope('${k}')">${title} ${all.filter(r => internal(r) === (k === 'internal')).length}</button>`).join('')}</div></div>`;
  }
+
+ function periodMatch(r,st){
+  const p=st.abnPeriod||'all',d=st.abnDate||date(),v=String(r.date||'').slice(0,10);
+  if(p==='all')return true;if(p==='day')return v===d;if(p==='month')return v.slice(0,7)===d.slice(0,7);if(p==='year')return v.slice(0,4)===d.slice(0,4);
+  const x=new Date(d+'T00:00:00Z'),y=new Date(v+'T00:00:00Z');if(isNaN(x)||isNaN(y))return false;x.setUTCDate(x.getUTCDate()-((x.getUTCDay()+6)%7));return y>=x&&y.getTime()<x.getTime()+7*86400000;
+ }
+ let visible=[];
+ function chartCases(list){
+  const groups=CATEGORIES.concat([['unclassified','未分類','Unclassified']]).map(c=>({c,n:list.filter(r=>(category(r)?.[0]||'unclassified')===c[0]).length})).filter(x=>x.n);
+  return '<div class="panel"><h2>類別分布 / Cases by category</h2>'+groups.map(({c,n})=>'<div style="display:grid;grid-template-columns:minmax(120px,1fr) 2fr 30px;gap:8px;align-items:center;margin:8px 0"><button class="btn sm" onclick="S(\'abnormal\').category=\''+c[0]+'\';rerender()">'+esc(c[1]+' / '+c[2])+'</button><div style="height:14px;background:var(--line);border-radius:6px"><div style="height:100%;width:'+(100*n/Math.max(1,list.length))+'%;background:#3e8ab5;border-radius:6px"></div></div><b>'+n+'</b></div>').join('')+(!groups.length?'<p class="small muted">無資料 / No cases</p>':'')+'</div>';
+ }
+ function reportFiltered(){
+  const st=state(),list=visible.slice(),scope=st.scope==='internal'?'內部參考 / Internal only — not for external distribution':'正式案件 / Formal cases',groups=CATEGORIES.concat([['unclassified','未分類','Unclassified']]).map(c=>({c,n:list.filter(r=>(category(r)?.[0]||'unclassified')===c[0]).length})).filter(x=>x.n);
+  const h='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>VRT Abnormal Report</title><style>body{font:14px/1.5 Arial,sans-serif;color:#16334a;max-width:1000px;margin:32px auto;padding:20px}h1{font-size:24px}table{width:100%;border-collapse:collapse}td,th{padding:9px;border:1px solid #c8d9e2;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#194b68;color:#fff}.b{background:#388bb9;height:18px;display:inline-block;vertical-align:middle}article{break-inside:avoid;border-bottom:1px solid #b9cad5;padding:10px 0}small{color:#587185}</style><h1>VRT 異常分析報告 / Abnormal Case Report</h1><p>'+esc(scope)+' · '+esc(st.abnPeriod||'all')+' · '+esc(st.abnDate||date())+'</p><h2>摘要 / Summary</h2><p>案件 / Cases: '+list.length+' | 未結案 / Open: '+list.filter(r=>!closed(r)).length+' | 已結案 / Closed: '+list.filter(closed).length+'</p><h2>分類 / Categories</h2>'+groups.map(({c,n})=>'<p>'+esc(c[1]+' / '+c[2])+' <span class="b" style="width:'+Math.round(350*n/Math.max(1,list.length))+'px"></span> '+n+'</p>').join('')+'<h2>案件明細 / Case details</h2><p><small>案件內容保留原文；英文欄名及分類為雙語，未自動翻譯內文。 / Case text is retained in its original language.</small></p>'+list.map(r=>'<article><b>'+esc(r.case+' · '+r.date+' · '+(category(r)?category(r).slice(1).join(' / '):'未分類 / Unclassified'))+'</b><p>'+esc(r.issue||'')+'</p><p>最新 / Latest: '+esc(r.latest||'—')+'</p><p>負責 / Owner: '+esc(r.owner||'—')+' | 期限 / Due: '+esc(r.target||'—')+' | 狀態 / Status: '+esc((STATUSES.find(x=>x[0]===r.status)||['',r.status||'—','']).slice(1).join(' / '))+'</p></article>').join('')+'</html>';
+  const u=URL.createObjectURL(new Blob([h],{type:'text/html;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='VRT-Abnormal-'+(st.scope||'formal')+'-'+(st.abnDate||date())+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);
+ }
  RENDER.abnormal = function () {
   const st = state(), scope = st.scope || 'formal', isInternal = scope === 'internal';
   if (!isInternal && st.view === 'reports') {
    const previous = st.v; st.v = 'rep'; const h = legacyRender(); st.v = previous;
    return tabs() + `<button class="btn sm" onclick="S('abnormal').view='cases';rerender()">← ${L('返回案件', 'Back to cases')}</button>` + h;
   }
-  const all = allCases().filter(r => internal(r) === isInternal), open = all.filter(r => !closed(r));
+  const all = allCases().filter(r => internal(r) === isInternal && periodMatch(r,st)), open = all.filter(r => !closed(r));
   const overdue = open.filter(r => r.target && r.target < date());
   let h = pageHead('abnormal', `<button class="btn sm pri" onclick="AbnormalManager.edit()">＋ ${L('新增案件', 'New case')}</button>` + (window.AbnormalInbox?AbnormalInbox.toolbar():'') + (isInternal ? '' : `<button class="btn sm" onclick="S('abnormal').view='reports';rerender()">${L('正式月報', 'Formal monthly report')}</button>`));
   h += tabs() + (isInternal ? `<p class="note">🔒 ${L('僅內部追蹤，不納入台北月報、不發 Telegram。', 'Internal tracking only. Excluded from Taipei reports and Telegram.')}</p>` : '');
-  h += `<div class="kpis">${kpi(L('案件總數', 'Total cases'), all.length)}${kpi(L('未結案', 'Open'), open.length)}${kpi(L('已結案', 'Closed'), all.length - open.length)}${kpi(L('已逾期', 'Overdue'), overdue.length, '', '', overdue.length ? 'warn' : 'good')}</div>`;
+  h += `<div class="toolbar"><label>期間 / Period <select class="inp" onchange="S('abnormal').abnPeriod=this.value;rerender()">${opts([['all','全部','All'],['day','日','Day'],['week','週','Week'],['month','月','Month'],['year','年','Year']],st.abnPeriod||'all')}</select></label><input class="inp" type="date" value="${esc(st.abnDate||date())}" onchange="S('abnormal').abnDate=this.value;rerender()"><button class="btn sm" onclick="AbnormalManager.reportFiltered()">📊 中英報告 / Report</button></div>`;
   h += `<div class="toolbar" style="gap:8px;flex-wrap:wrap"><label>${L('分類', 'Category')} <select class="inp" style="width:auto" onchange="S('abnormal').category=this.value;rerender()"><option value="">${L('全部分類', 'All categories')}</option>${opts(CATEGORIES, st.category)}<option value="unclassified" ${st.category === 'unclassified' ? 'selected' : ''}>${L('未分類（舊資料）', 'Unclassified (existing)')}</option></select></label>
    <label>${L('狀態', 'Status')} <select class="inp" style="width:auto" onchange="S('abnormal').statusFilter=this.value;rerender()"><option value="">${L('全部狀態', 'All statuses')}</option>${opts(STATUSES, st.statusFilter)}<option value="overdue" ${st.statusFilter === 'overdue' ? 'selected' : ''}>${L('已逾期', 'Overdue')}</option></select></label>
    <label>${L('排序', 'Sort')} <select class="inp" style="width:auto" onchange="S('abnormal').caseSort=this.value;rerender()">${opts([['updated', '最近更新', 'Recently updated'], ['event', '事件日期', 'Event date'], ['subject', '案件主題', 'Subject'], ['code', '案件編號', 'Case number']], st.caseSort || 'updated')}</select></label>
@@ -178,6 +194,8 @@
    (!st.statusFilter || (st.statusFilter === 'overdue' ? overdue.includes(r) : r.status === st.statusFilter)) &&
    (!query || [r.case,r.issue,r.owner,r.cust,r.style,r.po,r.latest,r.notes].join(' ').toLowerCase().includes(query)))
    .sort((a, b) => Number(closed(a)) - Number(closed(b)) || (st.caseSort === 'subject' ? String(a.issue || '').localeCompare(String(b.issue || '')) : st.caseSort === 'code' ? String(a.case || '').localeCompare(String(b.case || '')) : st.caseSort === 'event' ? String(b.latest_source_at || b.date || '').localeCompare(String(a.latest_source_at || a.date || '')) : String(b.updated_at || b.date || '').localeCompare(String(a.updated_at || a.date || ''))));
+  visible=list;const opened=list.filter(r=>!closed(r)),late=opened.filter(r=>r.target&&r.target<date());
+  h += `<div class="kpis">${kpi(L('案件總數','Total cases'),list.length)}${kpi(L('未結案','Open'),opened.length)}${kpi(L('已結案','Closed'),list.length-opened.length)}${kpi(L('已逾期','Overdue'),late.length,'','',late.length?'warn':'good')}</div>`+chartCases(list);
   h += list.map(r => window.abnCaseCard(r)).join('') || `<div class="panel empty">${L('沒有符合的案件，可按「新增案件」建立。', 'No matching cases. Use New case to add one.')}</div>`;
   return h;
  };
@@ -189,7 +207,7 @@
  window.abnCopy = function () { if (state().scope === 'internal') { toast(L('內部異常不產生對外月報', 'Internal cases are excluded from external reports')); return; } return originalCopy.apply(this, arguments); };
  const originalMonth = window.abnMonthText;
  window.abnMonthText = function () { return state().scope === 'internal' ? '' : originalMonth.apply(this, arguments); };
- window.AbnormalManager = {categories:CATEGORIES, records:allCases, history, persistCase, controls, edit, progress, saveEdit, saveProgress,
+ window.AbnormalManager = {categories:CATEGORIES, records:allCases, reportFiltered, history, persistCase, controls, edit, progress, saveEdit, saveProgress,
   scope:scope => { state().scope = scope; state().view = 'cases'; state().category = ''; state().statusFilter = ''; state().caseSearch = ''; rerender(); }};
  if (typeof rerender === 'function' && /abnormal/.test(location.hash)) rerender();
 })();
