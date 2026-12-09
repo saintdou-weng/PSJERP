@@ -96,8 +96,25 @@
       return { P: P, nDays: Object.keys(days).length, files: 1, best: true, bestMonth: ym };
     });
   }
+  /* QC roster is independent of attendance coverage. Report IDs are evidence, management is scope. */
+  function qcStaff(o) {
+    var line=lineOf(o.line), n=+line.slice(4), norm=function(x){return String(x==null?'':x).trim().replace(/^0+(?=\d)/,'');};
+    return load().then(function(ok){
+      return (ok?present(o.from,o.to).then(function(p){return p.nDays?p:presentBest(o.from,o.to).then(function(b){return b.nDays?b:p;});}):Promise.resolve({P:{},nDays:0,files:0})).then(function(pr){
+        var vp=g.VRTPeople, ids={}, manager=n>=1&&n<=6?'1653':n>=7&&n<=11?'1747':'';
+        var map=EMP||{}, active=function(e){return !e.exit||e.exit>=o.from;};
+        function add(id,tag){var k=norm(id);if(!k)return;var key=Object.keys(map).find(function(x){return norm(x)===k;})||k;var e=map[key]||{no:key,name:'',grp:'',pos:''};var p=pr.P[key]||{n:0,tin:'',tout:'',hrs:0};ids[k]={e:Object.assign({},e,{tag:tag}),p:p,known:!!pr.P[key]};}
+        (o.qcIds||[]).forEach(function(id){add(id,L('當日品檢報告 QC ID','QC ID in report'));});
+        if(manager)add(manager,L('負責組長（正式分工）','Responsible QC leader'));
+        if(vp&&vp.qcDutyFor)Object.keys(map).forEach(function(k){var d=vp.qcDutyFor(k,o.to);if(d&&d.qcScope==='endline'&&(d.lines||[]).map(lineOf).indexOf(line)>=0&&active(map[k]))add(k,L('負責組長（正式分工）','Responsible QC leader'));});
+        var list=Object.keys(ids).map(function(k){return ids[k];});list.sort(function(a,b){return (norm(b.e.no)===manager?1:0)-(norm(a.e.no)===manager?1:0);});
+        return {ok:true,line:line,from:o.from,to:o.to,nDays:pr.nDays,files:pr.files,cats:{qc:list},skip:{},last:(FILES||[]).reduce(function(m,f){var e=f.range[1]||f.range[0];return e>m?e:m;},''),best:!!pr.best,qcRoster:true,reportCount:(o.qcIds||[]).length,hrReady:ok};
+      });
+    });
+  }
   /* 主計算：回傳各類別的人（已排序） */
   function staff(o) {
+    if (o.only === 'qc' && lineOf(o.line)) return qcStaff(o);
     return load().then(function (ok) {
       if (!ok) return { ok: false };
       return present(o.from, o.to).then(function (pr) { return pr.nDays ? pr : presentBest(o.from, o.to).then(function (b) { return b.nDays ? b : pr; }); }).then(function (pr) {
@@ -242,7 +259,7 @@
     var order = ['head', 'match', 'line', 'qc', 'pack', 'cut', 'sup'], have = order.filter(function (c) { return (r.cats[c] || []).length; });
     var single = o.from === o.to, mx = Math.max.apply(null, have.map(function (c) { return r.cats[c].length; }).concat([1]));
     var lineN = (r.cats.line || []).length, sewOp = (r.cats.line || []).filter(function (x) { return /sewing operator/i.test(x.e.pos); }).length;
-    var h = '<div class="pl-card"><div class="pl-nums">' +
+    var h = r.qcRoster ? '<div class="pl-card"><div class="pl-nums"><div class="pl-n"><i>QC '+E(L('對應人員','Assigned staff'))+'</i><b>'+ (r.cats.qc||[]).length+'</b></div><div class="pl-n"><i>'+E(L('已確認打卡','Confirmed punches'))+'</i><b>'+(r.nDays?(r.cats.qc||[]).filter(function(x){return x.known;}).length:'—')+'</b></div></div>' : '<div class="pl-card"><div class="pl-nums">' +
       (r.line ? '<div class="pl-n"><i>🧵 ' + E(r.line) + ' ' + E(L('出勤人數', 'present')) + '</i><b>' + lineN + '</b></div><div class="pl-n"><i>👤 ' + E(L('其中車工', 'Sewing operators')) + '</i><b>' + sewOp + '</b></div>' : '') +
       (o.ops != null ? '<div class="pl-n"><i>🏭 ' + E(L('生產報表的人數', 'Operators in production report')) + '</i><b>' + E(o.ops) + '</b></div>' : '') +
       '<div class="pl-n"><i>📅 ' + E(L('有出勤資料的天數', 'Days with attendance')) + '</i><b>' + r.nDays + '</b></div></div>';
@@ -250,9 +267,9 @@
     else if (r.skip && (r.skip.qc || r.skip.sup)) h += '<div class="pl-note" style="margin:0 0 6px">ℹ️ ' + E(L('品管、機修只列負責這一組的人（Final QC 報告的 QC ID、機修日報、或 PSJHR 備註 L1,3,5）；另有 ', 'QC / mechanics are listed only if assigned to this line (QC ID on the Final QC report, mechanic daily sheet or PSJHR note); ')) + (r.skip.qc || 0) + E(L(' 位品管、', ' QC, ')) + (r.skip.sup || 0) + E(L(' 位機修／巡線沒寫這組，不列。', ' mechanics/service not assigned here.')) + '</div>';
     if (r.best) h += '<div class="pl-note" style="margin:0 0 6px;color:#b45309">🖐️ ' + E(L('這天 PSJHR 出勤檔還沒匯入，改用 BEST 指紋原始打卡（ERP，每天自動上傳）', 'PSJHR attendance not imported for this day — using BEST fingerprint punches (ERP)')) + '</div>';
     if (o.report != null && o.report !== '' && r.line) { var nl = (r.cats.line || []).length, rp = +String(o.report).replace(/[^\d.]/g, ''); if (rp) h += '<div class="pl-note" style="margin:0 0 6px;font-weight:700;color:' + (Math.abs(rp - nl) > Math.max(2, rp * 0.1) ? '#b91c1c' : '#047857') + '">📋 ' + E(L('日報人數 ', 'Report headcount ')) + rp + ' ↔ ' + (r.best ? '🖐️ ' : '📄 ') + E(L('打卡 ', 'punched ')) + nl + (Math.abs(rp - nl) > Math.max(2, rp * 0.1) ? E(L('（差很多：日報、支援或打卡要查）', ' (big gap — check report, support or punches)')) : ' ✓') + '</div>'; }
-    h += '<div class="pl-note" style="margin:0 0 8px">' + E(L('人數＝這段時間有刷卡上班的人（PSJHR）。點一條直接跳到那一群人，往下滑會一路接下去。', 'Headcount = people who clocked in during this period (PSJHR). Tap a bar to jump; keep scrolling to go through all.')) + '</div>';
+    h += '<div class="pl-note" style="margin:0 0 8px">' + E(r.qcRoster?L('人員依當日報告 QC ID 與正式負責範圍列出；打卡僅作核對。','Roster uses report QC IDs and management assignments; punches are verification only.'):L('人數＝這段時間有刷卡上班的人（PSJHR）。點一條直接跳到那一群人，往下滑會一路接下去。', 'Headcount = people who clocked in during this period (PSJHR). Tap a bar to jump; keep scrolling to go through all.')) + '</div>'; if(r.qcRoster&&!r.reportCount)h+='<div class="pl-note">'+E(L('當日報告未提供 QC ID；目前只列正式負責組長，實際檢驗人員待確認。','No QC ID in report; responsible leader only, inspectors unconfirmed.'))+'</div>'; if(r.qcRoster&&!r.nDays)h+='<div class="pl-note">'+E(L('本日期出勤尚未取得；不以其他日期代替。','Attendance unavailable for selected date; no date substitution.'))+'</div>';
     have.forEach(function (c) { var n = r.cats[c].length, C = CATS[c]; h += '<button type="button" class="pl-bar" data-go="' + c + '"><span>' + C[0] + ' ' + E(c === 'line' && r.line ? r.line : L(C[1], C[2])) + '</span><span class="t"><i style="width:' + Math.max(3, Math.round(n / mx * 100)) + '%"></i></span><span class="v">' + n + ' ' + E(L('人', 'ppl')) + '</span></button>'; });
-    if (!have.length) { h += '<div class="pl-note">' + E(L('這段時間 PSJHR 還沒有出勤資料', 'No PSJHR attendance for this period yet')) + (r.last ? E(L('（PSJHR 出勤目前匯入到 ', ' (PSJHR attendance is imported up to ') + r.last + L('）', ')')) : '') + '。</div>';
+    if (!have.length && !r.qcRoster) { h += '<div class="pl-note">' + E(L('這段時間 PSJHR 還沒有出勤資料', 'No PSJHR attendance for this period yet')) + (r.last ? E(L('（PSJHR 出勤目前匯入到 ', ' (PSJHR attendance is imported up to ') + r.last + L('）', ')')) : '') + '。</div>';
       if (r.last && r.last < o.from) h += '<button type="button" class="pl-bar" data-jump="' + E(r.last) + '" style="margin-top:8px"><span>👉 ' + E(L('看最近有出勤的那一天 ', 'Show the latest day with attendance ') + r.last) + '</span><span></span><span class="v">›</span></button>'; }
     h += '</div>';
     have.forEach(function (c) {
@@ -261,7 +278,7 @@
       r.cats[c].forEach(function (x) {
         var e = x.e, p = x.p;
         h += '<div class="pl-p" data-emp="' + E(e.no) + '" style="cursor:pointer" title="' + E(L('點了看員工卡', 'Open employee card')) + '"><div class="pl-ph" data-ph="' + E(e.no) + '">👤</div><div class="m"><div class="no">' + E(e.no) + '</div><div class="nm">' + E(e.name || e.en || '—') + '</div><div class="sb">' + E([e.tag, e.grp, e.pos].filter(Boolean).join(' · ')) + '</div></div>' +
-          '<div class="r">' + (single ? E((p.tin || '—') + ' – ' + (p.tout || '—')) : E(p.n + ' ' + L('天', 'd'))) + '<br>' + E((Math.round(p.hrs * 10) / 10) + 'h') + '</div></div>';
+          '<div class="r">' + (r.qcRoster&&!x.known?E(L('打卡待核對','Punch unconfirmed')):(single ? E((p.tin || '—') + ' – ' + (p.tout || '—')) : E(p.n + ' ' + L('天', 'd'))) + '<br>' + E((Math.round(p.hrs * 10) / 10) + 'h')) + '</div></div>';
       });
       h += '</div>';
     });
@@ -284,7 +301,7 @@
   function open(o) {
     o = o || {}; if (!o.from) return; o.to = o.to || o.from; LAST = o;
     ensure(); fitVisible(); el.classList.add('on');
-    el.querySelector('.pl-tt').textContent = (o.title || ((lineOf(o.line) || L('全廠', 'Factory')) + ' · ' + period(o))) + ' · ' + L('出勤人員', 'Staff present');
+    el.querySelector('.pl-tt').textContent = (o.title || ((lineOf(o.line) || L('全廠', 'Factory')) + ' · ' + period(o))) + ' · ' + (o.only==='qc'?L('對應品管人員','Assigned QC staff'):L('出勤人員', 'Staff present'));
     el.querySelector('.pl-sub').textContent = L('資料來源：PSJHR（這台裝置上的出勤與員工資料）', 'Source: PSJHR attendance and staff on this device');
     el.querySelector('.pl-bd').innerHTML = '<div class="pl-card">⏳ ' + E(L('讀取 PSJHR 出勤…', 'Reading PSJHR attendance…')) + '</div>';
     staff(o).then(function (r) { render(o, r); }, function (e) { el.querySelector('.pl-bd').innerHTML = '<div class="pl-card">⚠️ ' + E(e && e.message || e) + '</div>'; });
