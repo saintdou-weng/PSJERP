@@ -28,7 +28,7 @@
   let source={filename:file.name,subject:file.name.replace(/\.[^.]+$/,''),text:'',modifiedAt:file.lastModified},embedded=[];
   const attachments=[await fileRecord(file.name,file.type,raw)];
   if(kind==='docx'){
-   source.text=docxText(raw,p);source.subject=source.text.split('\n').find(x=>x.length>7&&/問題|異常|issue|abnormal|defect/i.test(x))||source.subject;
+   source.text=docxText(raw,p);
   }else if(kind==='eml'){
    const e=await p.PostalMime.parse(raw,{maxNestingDepth:30,maxHeadersSize:256*1024,maxPartCount:200,maxRfc822NestingDepth:3});
    Object.assign(source,{subject:e.subject||source.subject,text:e.text||htmlText(e.html),sentAt:e.date,from:[e.from?.name,e.from?.address].filter(Boolean).join(' '),messageId:e.messageId||'',inReplyTo:e.inReplyTo||'',references:e.references||''});
@@ -39,7 +39,7 @@
    Object.assign(source,{subject:e.subject||headers.subject||source.subject,text:e.body||htmlText(e.bodyHtml),sentAt:headers.date||e.clientSubmitTime||e.messageDeliveryTime,from:[e.senderName,e.senderEmail].filter(Boolean).join(' '),messageId:e.messageId||headers.messageId||'',inReplyTo:headers.inReplyTo||'',references:headers.references||''});
    for(const a of e.attachments||[]){try{const f=r.getAttachment(a);embedded.push({name:f.fileName||a.fileName||'attachment',mime:a.attachMimeTag,raw:new Uint8Array(f.content)});}catch(_){warnings.push('有附件無法單獨展開；仍保留於原始 MSG。');}}
    if(!source.text&&e.compressedRtf)warnings.push('郵件只有 RTF 內文，請核對原始郵件後補充摘要。');
-  }else if(kind==='txt')source.text=new TextDecoder().decode(raw);
+  }else if(kind==='txt'||kind==='md')source.text=new TextDecoder().decode(raw);
   else throw Error('支援 DOCX、MSG、EML、TXT；其他附件請隨郵件匯入');
   let total=raw.length;
   for(const a of embedded){
@@ -50,16 +50,16 @@
   source.subject=String(source.subject||'').slice(0,500);source.from=String(source.from||'').slice(0,1000);source.messageId=String(source.messageId||'').slice(0,4096);source.references=String(source.references||'').slice(0,16000);
   if(source.text.length>2*1024*1024)throw Error('可讀取的文字過大，請分拆文件');
   const fingerprint=await digest(JSON.stringify([source.messageId||'',C.normalizeSubject(source.subject),source.sentAt||C.sourceDate(source).day,source.from||'',C.clean(source.text),embedded.length?attachments.slice(1).map(a=>a.id).sort():[]]));
-  const analysis=C.analyze(source),match=C.match(source,M.records(),events()),scope=S('abnormal').scope||'formal';
-  return {id:'ae_'+fingerprint,source,attachments,warnings,analysis,match,category:analysis.category,date:analysis.date.day,summary:analysis.summary,subject:source.subject,caseId:match.caseId,scope,createdAt:stamp()};
+  const scope=S('abnormal').scope||'formal',sections=C.splitReport?C.splitReport(source):[source];
+  return Promise.all(sections.map(async part=>{const analysis=C.analyze(part),match=C.match(part,M.records(),events());return {id:'ae_'+(sections.length===1?fingerprint:await digest(fingerprint+'|'+part.reportSection)),source:part,attachments,warnings,analysis,match,category:analysis.category,date:analysis.date.day,summary:analysis.summary,subject:part.subject,caseId:match.caseId,scope,createdAt:stamp()};}));
  }
  function duplicate(job){return events().some(e=>e.id===job.id)||pending.some(p=>p.id===job.id);}
  function refreshMatches(){for(const j of pending){if(j.caseChoiceEdited)continue;j.match=C.match(j.source,M.records(),events());j.caseId=j.match.caseId;}}
  async function acceptFiles(files,scopeOverride){
-  if(scanning)return [];scanning=true;notify('正在讀取文件／郵件…');let added=0,skipped=0;const errors=[],processed=[];
+  if(scanning)return [];scanning=true;notify('正在讀取文件／郵件…');let added=0,skipped=0,normal=0;const errors=[],processed=[];
   try{await init();for(const f of Array.from(files).slice(0,20)){
-   try{const job=await parseFile(f);if(scopeOverride)job.scope=scopeOverride;if(duplicate(job)){skipped++;processed.push(f);continue;}if(pending.length>=100||pending.reduce((n,j)=>n+j.attachments.reduce((a,f)=>a+f.size,0),0)+job.attachments.reduce((n,f)=>n+f.size,0)>50*1024*1024)throw Error('待確認清單已滿，請先處理');pending.push(job);added++;await saveLocal();processed.push(f);if(canAuto(job))await commitJob(job,true);}catch(e){errors.push(f.name+'：'+e.message);}
-  }}finally{scanning=false;notify(`已整理 ${added} 件；重複略過 ${skipped} 件。`+(files.length>20?'每次最多讀取 20 檔。':'')+(errors.length?'\n'+errors.join('\n'):''));}return processed;
+   try{const jobs=await parseFile(f);for(const job of jobs){if(scopeOverride)job.scope=scopeOverride;if(duplicate(job)){skipped++;continue;}if(!job.analysis.abnormal&&!job.caseId&&!job.analysis.titleOnly){normal++;continue;}if(pending.length>=100||pending.reduce((n,j)=>n+j.attachments.reduce((a,f)=>a+f.size,0),0)+job.attachments.reduce((n,f)=>n+f.size,0)>50*1024*1024)throw Error('待確認清單已滿，請先處理');pending.push(job);added++;await saveLocal();if(canAuto(job))await commitJob(job,true);}processed.push(f);}catch(e){errors.push(f.name+'：'+e.message);}
+  }}finally{scanning=false;notify(`已整理 ${added} 件；正常／無明確異常略過 ${normal} 件；重複略過 ${skipped} 件。`+(files.length>20?'每次最多讀取 20 檔。':'')+(errors.length?'\n'+errors.join('\n'):''));}return processed;
  }
  function canAuto(job){
   if(!auto||job.analysis.confidence!=='high'||!job.analysis.abnormal||job.analysis.titleOnly||job.analysis.date.inferred||job.warnings.length)return false;
@@ -98,17 +98,17 @@
  async function confirmJob(id){const j=pending.find(j=>j.id===id);if(j)await commitJob(j,false);}
  async function ignoreJob(id){pending=pending.filter(j=>j.id!==id);await saveLocal();paint();}
  function open(){S('abnormal').view='inbox';init();rerender();}
- function toolbar(){return `<button class="btn sm" onclick="AbnormalInbox.open()">📥 ${L('匯入 Word／郵件','Import Word / email')}${pending.length?' ('+pending.length+')':''}</button>`;}
+ function toolbar(){return `<button class="btn sm" onclick="AbnormalInbox.open()">📥 ${L('智慧匯入異常','Smart anomaly import')}${pending.length?' ('+pending.length+')':''}</button>`;}
  const catOptions=value=>M.categories.map(c=>`<option value="${c[0]}" ${value===c[0]?'selected':''}>${E(L(c[1],c[2]))}</option>`).join('');
  function render(){
   refreshMatches();
   let h=pageHead('abnormal',`<button class="btn sm" onclick="S('abnormal').view='cases';rerender()">← ${L('返回案件','Back to cases')}</button>`);
   h+=`<div class="panel"><h2>📥 Word／郵件收件匣</h2><p class="small">選入 DOCX、MSG、EML 或 TXT，系統先整理分類、日期、摘要與可能對應案件。確認後，新案件自動編號；舊案件追加一筆歷史，原檔及附件一併保留。</p>
-   <div id="abnDrop" style="border:2px dashed var(--line);padding:18px;border-radius:8px"><label class="btn pri" style="cursor:pointer">選擇檔案（可多選）<input type="file" hidden multiple accept=".docx,.msg,.eml,.txt" onchange="AbnormalInbox.files(this.files);this.value='' "></label><span class="small muted">　或拖曳檔案到這裡；每次最多 20 檔、每檔 10 MB。</span></div>
+   <div id="abnDrop" style="border:2px dashed var(--line);padding:18px;border-radius:8px"><label class="btn pri" style="cursor:pointer">選擇檔案（可多選）<input type="file" hidden multiple accept=".docx,.msg,.eml,.txt,.md" onchange="AbnormalInbox.files(this.files);this.value='' "></label><span class="small muted">　或拖曳檔案到這裡；每次最多 20 檔、每檔 10 MB。</span></div>
    <div class="toolbar" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm" onclick="AbnormalInbox.chooseFolder()">📂 選擇郵件下載資料夾</button><button class="btn sm" onclick="AbnormalInbox.scan()">檢查新檔</button>${folder?'<button class="btn sm" onclick="AbnormalInbox.stopFolder()">停止資料夾掃描</button>':''}
    <label class="small"><input type="checkbox" style="width:auto" ${auto?'checked':''} onchange="AbnormalInbox.setAuto(this.checked)"> 高把握自動入庫</label></div>
    <p class="small muted">${folder?'目前資料夾：'+E(folder.name)+'。每分鐘檢查一次；預設匯入為'+(folderScope==='internal'?'內部異常':'正式異常')+'。':'未選擇資料夾。'}僅在此網站頁面開著且取得讀取權限時掃描；瀏覽器關閉後停止。資料夾內原檔不會被更動。</p>
-   <p class="small muted">分類與摘要依內容規則產生，可以直接修改。只有標題、日期不明、同標題但無回覆鏈、已結案或類型衝突的郵件，一律待確認。匯入不會發送台北或 Telegram 通知。</p>
+   <p class="small muted">依標題及內容拆分事件；正常採購、一般通知及無明確異常的段落略過。分類與摘要依內容規則產生，可以直接修改。只有標題、日期不明、同標題但無回覆鏈、已結案或類型衝突的郵件，一律待確認。匯入不會發送台北或 Telegram 通知。</p>
    ${message?`<p class="note" style="white-space:pre-wrap">${E(message)}</p>`:''}</div>`;
   const jobs=pending.slice().sort((a,b)=>b.date.localeCompare(a.date)||a.subject.localeCompare(b.subject));
   h+=`<h2>待確認 ${jobs.length} 件</h2>`;
