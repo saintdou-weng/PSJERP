@@ -6634,27 +6634,48 @@ init();
  T.forecast=['客戶預估 Forecast','Customer forecast','ការព្យាករណ៍អតិថិជន'];
  T.sub_forecast=['客戶提供的採購預估（還不是訂單），之後 PO 進來時對照：有沒有下、下了多少、差多少。','Customer purchase projections vs the POs that later arrive.'];
  { const i=MODS.findIndex(m=>m[0]==='ordercenter'); const j=i>=0?i+1:MODS.findIndex(m=>m[0]==='orders')+1; MODS.splice(j>0?j:MODS.length,0,['forecast','🔮','g_order','prod']) }
- const CAT=[['桌布、桌旗',/TABLE|CLOTH|TPS|ROUND|RUNNER|桌/],['餐巾',/NAP|餐巾|SERV/],['圍裙',/APRON|BIB|圍裙|\bAP\d/],['襯衫、褲子、廚師服',/.*/]];
- const catOf=o=>{ const s=String([o.style,o.name,o.desc,o.item,o.style_name].filter(Boolean).join(' ')).toUpperCase(); return (CAT.find(c=>c[1].test(s))||CAT[3])[0] };
- RENDER.forecast=function(){
-  const F=refs('forecast'); let h=pageHead('forecast'); if(!F.length)return h+empty();
-  const custs=[...new Set(F.map(r=>r.cust))];
-  custs.forEach(cu=>{ const fs=F.filter(r=>r.cust===cu), since=fs.map(r=>r.src_date).sort()[0]||'';
-   const re=cu==='WPL'?/WPL|WHITE\s*PLAINS/i:new RegExp(cu,'i');
-   const os=ordersView().filter(o=>re.test(String(o.cust||''))&&String(o.order_date||'')>=since);
-   const by={}; os.forEach(o=>{const c=catOf(o);(by[c]=by[c]||{q:0,n:new Set()}).q+=(+o.qty||0);by[c].n.add(o.od_no||o.my_no)});
-   const tot=fs.reduce((s,r)=>s+(+r.qty||0),0), got=os.reduce((s,o)=>s+(+o.qty||0),0);
-   const fn=refs('fnote').filter(n=>n.cust===cu);
-   h+=`<div class="panel" style="margin-bottom:14px"><h2>🔮 ${esc(cu)} · ${esc(fs[0].period||'')} ${L('採購預估','projection')}</h2>${src(fs[0])}
-    <div class="kpis" style="margin-top:10px">${kpi(L('預估總量','Forecast qty'),fmt(tot),L('件','pcs'),esc(fs[0].expect||''))}${kpi(L(since+' 後 ERP 已下單','ERP orders since '+since),fmt(got),L('件','pcs'),fmt(new Set(os.map(o=>o.od_no||o.my_no)).size)+L(' 張單',' orders'),got?'good':'warn')}${kpi(L('已下單／預估','Ordered / forecast'),pc(tot?got/tot*100:null))}</div>
-    <p class="note ${os.length?'info':'warn'} small" style="margin-top:10px">${os.length?L('ERP 已看到 '+since+' 之後的 '+cu+' 訂單，下面逐類對照。','ERP shows '+cu+' orders after '+since+'.'):L('ERP 還沒看到 '+since+' 之後的 '+cu+' 訂單（'+(fs[0].expect||'')+'）。PO 進 ERP 後這裡會自動對上。','No '+cu+' orders in ERP since '+since+' yet.')}</p>
-    <div class="tbl-wrap" style="margin-top:10px"><table class="t cards"><thead><tr><th>${L('類別','Category')}</th><th class="r">${L('預估件數','Forecast')}</th><th>${L('主要品項','Items')}</th><th class="r">${L('ERP 已下單','Ordered')}</th><th class="r">${L('差','Gap')}</th><th>${L('備註','Note')}</th></tr></thead><tbody>
-    ${fs.map(r=>{const g=by[r.category]||{q:0,n:new Set()};const d=g.q-(+r.qty||0);return `<tr><td class="lead">${esc(r.category)}</td><td class="r" data-l="${L('預估','Fc')}">${fmt(r.qty)}</td><td class="wrap small" data-l="${L('品項','Items')}">${esc(r.items||'')}</td><td class="r" data-l="${L('已下單','Ord')}">${fmt(g.q)}<div class="small muted">${g.n.size?fmt(g.n.size)+L(' 張',' POs'):''}</div></td><td class="r ${d<0?'diff-neg':'diff-pos'}" data-l="${L('差','Gap')}">${(d>0?'+':'')+fmt(d)}</td><td class="wrap" data-l="${L('備註','Note')}">${noteBox(r,L('例如：PO 已到、改量、延後','e.g. PO received'))}</td></tr>`}).join('')}</tbody></table></div>
-    <p class="small muted">${esc(fs[0].note||'')}</p>
-    ${fn.map(n=>`<div style="margin-top:10px"><h3>📝 ${esc(n.title)}</h3>${src(n)}${pts(n.points)}${full(n)}${noteBox(n)}</div>`).join('')}</div>` });
-  h+=`<p class="small muted">${L('對法：預估日期之後、客戶名稱相符的 ERP 訂單；類別用款號／品名的字判斷（TABLE、NAP、APRON…），其餘歸成衣，只當參考。','Orders after the forecast date for the same customer; category by style/name keywords.')}</p>`;
-  return h };
 
+ const fcDay=v=>{const d=String(v||'').trim();return /^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d?d:''};
+ const fcCustomer=v=>{const x=String(v||'').trim().toUpperCase().replace(/\s+/g,' ');return ['WPL','WHITE PLAINS','WHITE PLAINS LINEN'].includes(x)?'WPL':x};
+ const fcCat=v=>{const x=String(v||'').toUpperCase();if(/^(ALL|TOTAL|全部|合計)$/.test(x))return 'all';if(/桌布|桌旗|TABLE CLOTH|TABLECLOTH|TABLE RUNNER/.test(x))return 'table';if(/餐巾|NAPKIN/.test(x))return 'napkin';if(/圍裙|围裙|APRON/.test(x))return 'apron';if(/成衣|襯衫|衬衫|褲子|廚師服|厨师服|GARMENT|SHIRT|PANTS|TROUSER|CHEF COAT/.test(x))return 'garment';return ''};
+ const fcUnit=v=>/^(PCS|PC|PIECES|件)$/i.test(String(v||'').trim());
+ const fcPrev=d=>{const y=+d.slice(0,4)-1,m=+d.slice(5,7),n=Math.min(+d.slice(8,10),new Date(Date.UTC(y,m,0)).getUTCDate());return y+'-'+String(m).padStart(2,'0')+'-'+String(n).padStart(2,'0')};
+ const fcGroup=r=>JSON.stringify([fcCustomer(r.cust),r.src_date||'',r.start_date||r.period||'',r.end_date||'',r.basis||'',r.version||'']);
+ function fcMatch(r,os,cutoff,confirmed){
+  const start=fcDay(r.start_date),end=fcDay(r.end_date),category=fcCat(r.category),cust=fcCustomer(r.cust),basis=r.basis;
+  if(!start||!end||start>end||!cust||!category||!fcUnit(r.unit)||!['order_date','delivery'].includes(basis))return {why:'目標期間、客戶、分類、件數單位或日期口徑未確認；不硬比'};
+  if(!confirmed||!fcDay(cutoff)||cutoff>tday())return {why:'先確認 ERP 件數口徑、同期資料覆蓋與截止日'};
+  const until=basis==='order_date'&&cutoff<end?cutoff:end;
+  if(until<start)return {why:'接單目標期間尚未開始'};
+  function cohort(from,to,asof){return os.filter(o=>fcCustomer(o.cust)===cust&&fcDay(o[basis])>=from&&fcDay(o[basis])<=to&&fcDay(o.order_date)&&o.order_date<=asof&&Number(o.price)>0&&!/-SAM\b/i.test(String(o.my_no||'')+' '+String(o.od_no||''))&&o.qty!==''&&o.qty!=null&&Number.isFinite(Number(o.qty))&&Number(o.qty)>=0)}
+  const now=cohort(start,until,cutoff),prior=cohort(fcPrev(start),fcPrev(until),fcPrev(cutoff));
+  const pick=a=>a.filter(o=>category==='all'||fcCat(o.style_name||o.name||o.desc)===category);
+  const qty=a=>a.length?a.reduce((n,o)=>n+Number(o.qty),0):null;
+  const ac=qty(pick(now)),py=qty(pick(prior)),unknown=category==='all'?0:now.filter(o=>!fcCat(o.style_name||o.name||o.desc)).length,unknownPrior=category==='all'?0:prior.filter(o=>!fcCat(o.style_name||o.name||o.desc)).length;
+  const full=basis==='order_date'&&cutoff>=end,forecast=Number(r.qty);
+  return {ac,py,ratio:ac!=null&&forecast>0&&!unknown?ac/forecast*100:null,yoy:ac!=null&&py>0&&!unknown&&!unknownPrior?(ac-py)/py*100:null,gap:full&&ac!=null&&!unknown?ac-forecast:null,why:(basis==='delivery'?'依 PO 約定交期歸屬，非實際出貨；':'')+(full?'目標期已結束':'尚未結期，只顯示累計進度')+((unknown||unknownPrior)?'；產品未分類 '+unknown+'／去年 '+unknownPrior+' 筆，相關比率暫停':'')};
+ }
+ let fcPending=[];
+ window.fcSet=(k,v)=>{St('forecast')[k]=v;rerender()};
+ window.fcCut=v=>{St('forecast').fcCut=v;St('forecast').fcVerified=false;rerender()};
+ window.fcTemplate=()=>{const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet([['customer','category','quantity','unit','start_date','end_date','basis','forecast_date','version','items'],['EXAMPLE','all',1000,'pcs','2027-01-01','2027-01-31','order_date','2026-12-09','v1','']]),'Forecast');XLSX.writeFile(w,'Customer_Forecast_Template.xlsx')};
+ window.fcRead=async input=>{try{fcPending=[];const f=input.files[0];if(!f)return;const w=XLSX.read(await f.arrayBuffer(),{type:'array'}),rows=XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{defval:'',raw:false});if(!rows.length)throw Error('沒有明細');
+  const norm=k=>String(k).toLowerCase().replace(/[\s_-]+/g,'');const aliases={cust:['customer','cust','客戶','客人'],category:['category','類別','產品類別'],qty:['quantity','qty','數量','預估件數'],unit:['unit','單位'],start_date:['startdate','開始日','起始日'],end_date:['enddate','結束日','截止日'],basis:['basis','datebasis','日期口徑'],src_date:['forecastdate','srcdate','預估日期','版本日期'],version:['version','版本'],items:['items','品項']};
+  const read=(o,k)=>{const key=Object.keys(o).find(x=>aliases[k].includes(norm(x)));return key==null?'':String(o[key]).trim()};const groups=new Map(),out=[];
+  for(const row of rows){const z={kind:'forecast',file:f.name,src_from:'Customer forecast import'};for(const k of Object.keys(aliases))z[k]=read(row,k);if(!z.cust||z.qty==='')throw Error('缺客戶或數量');z.qty=Number(z.qty.replace(/,/g,''));if(!Number.isFinite(z.qty)||z.qty<0||!fcUnit(z.unit)||!fcCat(z.category)||!fcDay(z.start_date)||!fcDay(z.end_date)||z.start_date>z.end_date||!fcDay(z.src_date)||!['order_date','delivery'].includes(z.basis)||!z.version)throw Error('必須有客戶、類別、PCS、開始／結束日、日期口徑 order_date 或 delivery、預估日期及版本');z.period=z.start_date+' ~ '+z.end_date;const k=fcGroup(z),g=groups.get(k)||new Set(),c=fcCat(z.category);if(g.has(c)||g.has('all')||(c==='all'&&g.size))throw Error('重複分類或合計與明細重疊');g.add(c);groups.set(k,g);out.push(z)}
+  fcPending=out;rerender();
+ }catch(e){toast('預估匯入未完成：'+e.message);rerender()}finally{input.value=''}};
+ window.fcCommit=()=>{if(!fcPending.length)return;const groups=new Map();fcPending.forEach(r=>{const k=fcGroup(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)});for(const [k,rows] of groups){const key='forecast_'+encodeURIComponent(k);window.refImport(key,rows.map(r=>({...r,rid:fcCat(r.category)})),{file:rows[0].file,label:'Customer forecast '+rows[0].cust+' '+rows[0].version})}fcPending=[];rerender()};
+ RENDER.forecast=function(){
+  const F=refs('forecast'),st=St('forecast'),groups=new Map();F.forEach(r=>{const key=fcGroup(r);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)});let h=pageHead('forecast');
+  h+='<div class="panel"><h2>智慧匯入 / Forecast import</h2><p class="small muted">Excel／CSV：採購預估不是正式 PO。先下載欄位範本；非標準表不猜測日期、品類或單位。order_date＝接單日；delivery＝PO 約定交期。</p><button class="btn sm" onclick="fcTemplate()">⬇ 範本 Template</button> <label class="btn sm pri">選擇預估檔<input type="file" hidden accept=".xlsx,.xls,.xlsb,.csv" onchange="fcRead(this)"></label>'+(fcPending.length?'<p>'+fcPending.length+' 筆待確認 · '+esc(fcPending.map(x=>x.cust+' '+x.category+' '+x.qty+' pcs '+x.period+' '+x.basis+' '+x.src_date+' '+x.version).join('；'))+'</p><button class="btn pri" onclick="fcCommit()">確認儲存版本</button>':'')+'</div>';
+  if(!F.length)return h+empty();
+  const cutoff=st.fcCut||tday();h+='<div class="toolbar"><label>ERP 資料截止日 <input class="inp" type="date" value="'+esc(cutoff)+'" onchange="fcCut(this.value)"></label><label><input type="checkbox" '+(st.fcVerified?'checked':'')+' onchange="fcSet(&quot;fcVerified&quot;,this.checked)"> 已核對 COD700 訂單量為件數及同期資料覆蓋</label></div><p class="small muted">僅讀取 COD700 正價訂單候選，排除已識別樣品單；客戶精確配對，WPL 已知別名合併。無符合資料顯示 —，不填零。同期為相同目標期間、相同接單截止日。取消單及品類仍須核對。</p>';
+  const os=ordersView().filter(o=>String(o.import_key||'').startsWith('cod700'));
+  for(const fs of [...groups.values()].sort((a,b)=>String(b[0].src_date).localeCompare(String(a[0].src_date)))){const f=fs[0],counts=new Map();fs.forEach(r=>{const k=fcCat(r.category);counts.set(k,(counts.get(k)||0)+1)});const overlap=[...counts.values()].some(n=>n>1)||(fs.length>1&&counts.has('all'));
+   h+='<div class="panel"><h2>'+esc(f.cust)+' · '+esc(f.period||'日期待核')+' · '+esc(f.version||'舊版')+'</h2>'+src(f)+'<div class="tbl-wrap"><table class="t cards"><thead><tr><th>分類 Category</th><th>預估 Forecast</th><th>已見 PO Actual</th><th>去年同期 Prior</th><th>同比 YoY</th><th>累計／預估 Progress</th><th>結期差異 Gap</th><th>依據／限制</th></tr></thead><tbody>'+fs.map(r=>{const x=overlap?{why:'分類／合計重疊，先核對版本'}:fcMatch(r,os,cutoff,!!st.fcVerified);const n=v=>v==null?'—':fmt(v,0);return '<tr><td>'+esc(r.category)+'</td><td>'+n(r.qty)+'</td><td>'+n(x.ac)+'</td><td>'+n(x.py)+'</td><td>'+pc(x.yoy)+'</td><td>'+pc(x.ratio)+'</td><td>'+n(x.gap)+'</td><td>'+esc(x.why)+noteBox(r)+'</td></tr>'}).join('')+'</tbody></table></div></div>';
+  }return h;
+ };
  /* ══════════ 3. 🛠 機台租借（在機修零件旁） ══════════ */
  T.rental=['機台租借','Machine rental','ជួលម៉ាស៊ីន'];
  T.sub_rental=['向外租機台的通知（何時、租什麼、多少錢、為哪些單），對照應付／採購有沒有這筆、金額對不對。','Machine rental notices vs payables / purchase records.'];
