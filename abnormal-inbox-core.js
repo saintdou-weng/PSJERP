@@ -63,7 +63,7 @@
  const routine=/屬正常|属于正常|正常(?:布料|採購|采购|流程)|並非客訴|并非客诉|not a complaint|routine purchase|normal purchase/i;
  function analyzeEvidence(source){
   const result=analyze(source),text=clean(source.text),subject=clean(source.subject),lines=text.split(/\n+/);
-  const factual=lines.filter(x=>!/^\s*(?:來源|source|建議|建议|主管追蹤|資料限制|建议系统|建議系統)/i.test(x)&&!/若.*(?:故障|延誤|客訴)|如.*(?:故障|延誤|客訴)|沒有.*(?:客訴|異常)|並非.*(?:客訴|異常)|未確認.*(?:故障台數|故障的確切台數)/i.test(x)||evidence.test(x.replace(/(?:未確認|未确认).*?(?:故障台數|故障的確切台數)/g,'')));
+  const factual=lines.filter(x=>!/^\s*(?:來源|source|建議|建议|主管追蹤|資料限制|建议系统|建議系統|影響尚待|待核對)/i.test(x)&&!/^\s*(?:若|如|如果|倘若|假如|必要時)/i.test(x)&&!/沒有.*(?:客訴|異常)|並非.*(?:客訴|異常)/i.test(x));
   const found=factual.filter(x=>evidence.test(x)&&!routine.test(x));
   const explicit=evidence.test(subject)||found.length>0;
   result.abnormal=explicit;result.confidence=explicit&&!result.date.inferred&&!result.titleOnly?'medium':'low'; // no unsupervised case creation from heuristic alone
