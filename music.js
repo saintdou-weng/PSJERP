@@ -34,9 +34,11 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
   {k:'love',ic:'💗',t:'英文抒情歌電台 Love songs',note:'181.fm The Heart',urls:['https://listen.181fm.com/181-heart_128k.mp3','https://stream-uk1.radioparadise.com/mellow-128']},
   {k:'best',ic:'📻',t:'台灣 好事聯播網 Best Radio',note:'港都 983／好事 989',urls:['https://n10.rcs.revma.com/q2m07dc59duvv','https://stream.rcs.revma.com/q2m07dc59duvv','https://n01.rcs.revma.com/fkdywbc59duvv']},
   {k:'khmer',ic:'🇰🇭',t:'柬語電台 Khmer radio',note:'Sweet FM 88',urls:['https://n12.rcs.revma.com/whn9hqwstk3vv','https://stream.rcs.revma.com/whn9hqwstk3vv']}];
+ var pauseSite=(location.pathname.split('/')[1]||'').toLowerCase(),pauseScoped=/^(ac-hra-pay|ac-hra-portal|ac-ga-exp|ac-gascheck|ac-gas-sec|psjhr|psjgas|ac-audit)$/.test(pauseSite),musicKey=pauseScoped?'vrt_music:'+pauseSite:'vrt_music',musicOnKey='vrt_music_on:'+pauseSite,fxKey=pauseScoped?'vrt_fx2:'+pauseSite:'vrt_fx2';
  var st={src:'rain',v:40,rl:[],ri:'off',at:'',ao:''};
- try{ var j=JSON.parse(localStorage.getItem('vrt_music')||'null'); if(!j){ var o=JSON.parse(localStorage.getItem('psj_music')||'null'); if(o)j={src:o.src,v:o.vol==='s'?20:o.vol==='l'?75:40} } if(j&&j.src==='ufo')j.src='love'; if(j&&SRC.some(function(x){return x.k===j.src}))st.src=j.src; if(j&&j.v>=0&&j.v<=100)st.v=+j.v; if(j&&Array.isArray(j.rl))st.rl=j.rl.filter(function(k){return SRC.some(function(x){return x.k===k})}); if(j&&/^(off|h|d|w)$/.test(j.ri||''))st.ri=j.ri; if(j&&/^\d\d:\d\d$/.test(j.at||''))st.at=j.at; if(j&&/^\d\d:\d\d$/.test(j.ao||''))st.ao=j.ao }catch(e){}
- var save=function(){try{localStorage.setItem('vrt_music',JSON.stringify(st))}catch(e){}}, G=function(){return Math.pow(st.v/100,1.5)*0.85};
+ function rememberOn(v){try{if(pauseScoped)localStorage.setItem(musicOnKey,v?'1':'0');else if(v)sessionStorage.setItem('vrt_music_on','1');else sessionStorage.removeItem('vrt_music_on')}catch(e){}}
+ try{ var j=JSON.parse(localStorage.getItem(musicKey)||localStorage.getItem('vrt_music')||'null'); if(!j){ var o=JSON.parse(localStorage.getItem('psj_music')||'null'); if(o)j={src:o.src,v:o.vol==='s'?20:o.vol==='l'?75:40} } if(j&&j.src==='ufo')j.src='love'; if(j&&SRC.some(function(x){return x.k===j.src}))st.src=j.src; if(j&&j.v>=0&&j.v<=100)st.v=+j.v; if(j&&Array.isArray(j.rl))st.rl=j.rl.filter(function(k){return SRC.some(function(x){return x.k===k})}); if(j&&/^(off|h|d|w)$/.test(j.ri||''))st.ri=j.ri; if(j&&/^\d\d:\d\d$/.test(j.at||''))st.at=j.at; if(j&&/^\d\d:\d\d$/.test(j.ao||''))st.ao=j.ao }catch(e){}
+ var save=function(){try{localStorage.setItem(musicKey,JSON.stringify(st))}catch(e){}}, G=function(){return Math.pow(st.v/100,1.5)*0.85};
  var on=false,ctx=null,master=null,nodes=[],timer=0,radio=null,rTry=0,rWatch=0,waitGesture=false;
  function noiseBuf(kind){var n=ctx.sampleRate*4,b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0),last=0;for(var i=0;i<n;i++){var w=Math.random()*2-1;if(kind==='brown'){last=(last+0.02*w)/1.02;d[i]=last*3.5}else d[i]=w}return b}
  function loop(buf){var s=ctx.createBufferSource();s.buffer=buf;s.loop=true;s.start();nodes.push(s);return s}
@@ -62,10 +64,10 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
    var a=new Audio();radio=a;a.preload='none';a.volume=Math.min(1,G()*1.4);a.src=S.urls[rTry++];var ok=false;a.addEventListener('playing',function(){ok=true;clearTimeout(rWatch);draw()});a.addEventListener('error',function(){if(radio===a&&!ok)next()});
    clearTimeout(rWatch);rWatch=setTimeout(function(){if(radio===a&&!ok){try{a.pause()}catch(e){}next()}},15000);var p=a.play();if(p&&p.catch)p.catch(function(err){if(radio!==a||ok)return;if(err&&err.name==='NotAllowedError'){needGesture()}else next()})};next()}
  function needGesture(){ if(waitGesture)return; waitGesture=true; var h=function(){document.removeEventListener('pointerdown',h,true);document.removeEventListener('keydown',h,true);waitGesture=false;if(on)play()};document.addEventListener('pointerdown',h,true);document.addEventListener('keydown',h,true) }
- function play(){on=true;try{sessionStorage.setItem('vrt_music_on','1')}catch(e){}var S=SRC.filter(function(x){return x.k===st.src})[0]||SRC[0];
+ function play(){on=true;rememberOn(true);var S=SRC.filter(function(x){return x.k===st.src})[0]||SRC[0];
   if(!S.mine&&window.VRTMyMusic)VRTMyMusic.stop();
   try{if(S.mine){radioStop();if(ctx&&master)master.gain.setTargetAtTime(0,ctx.currentTime,.2);genStop();mm(function(M){M.play(Math.min(1,G()*1.4)).then(function(ok){if(!ok){on=false;draw();}})})}else if(S.gen){radioStop();genStart(S.k);setTimeout(function(){if(on&&ctx&&ctx.state!=='running')needGesture()},400)}else radioStart(S)}catch(e){on=false;tip('這個瀏覽器不能播放聲音 · Audio not supported')}draw()}
- function stop(){on=false;try{sessionStorage.removeItem('vrt_music_on')}catch(e){}radioStop();if(window.VRTMyMusic)VRTMyMusic.stop();clearTimeout(timer);if(ctx&&master){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(0,ctx.currentTime,.25);setTimeout(function(){if(!on){genStop();try{ctx.suspend()}catch(e){}}},900)}draw()}
+ function stop(){on=false;rememberOn(false);radioStop();if(window.VRTMyMusic)VRTMyMusic.stop();clearTimeout(timer);if(ctx&&master){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(0,ctx.currentTime,.25);setTimeout(function(){if(!on){genStop();try{ctx.suspend()}catch(e){}}},900)}draw()}
  function setVol(v){st.v=Math.max(0,Math.min(100,Math.round(v)));save();if(ctx&&master&&on)master.gain.setTargetAtTime(G(),ctx.currentTime,.1);if(radio)radio.volume=Math.min(1,G()*1.4);if(window.VRTMyMusic)VRTMyMusic.vol(Math.min(1,G()*1.4));draw(true)}
  /* 🎧 我的音樂（2026-11-25）：歌存在這台裝置；第一次用才載入 my-music.js */
  function mm(cb){if(window.VRTMyMusic)return cb(window.VRTMyMusic);var s0=document.createElement('script');s0.src=MM_SRC;s0.onload=function(){if(window.VRTMyMusic)cb(window.VRTMyMusic)};s0.onerror=function(){tip('我的音樂載入失敗，請重新整理 · My music failed to load')};document.head.appendChild(s0)}
@@ -151,17 +153,17 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
   sw.addEventListener('click',function(){if(lpFired){lpFired=false;return}if(on)stop();else{play();if(box.classList.contains('nar'))openP()}});
   more.addEventListener('click',function(){panel.hidden=!panel.hidden;draw();place()});
   box.addEventListener('wheel',function(e){e.preventDefault();setVol(st.v+(e.deltaY<0?5:-5));tip('🔊 '+st.v+'%')},{passive:false});
-  panel.addEventListener('click',function(e){var fb=e.target.closest('[data-fx]');if(fb){try{localStorage.setItem('vrt_fx2',fb.dataset.fx)}catch(_){}draw();window.vrtFx(panel,1);return}if(e.target.closest('.psw')){if(on)stop();else play();draw();return}if(e.target.closest('.pal')){panel.hidden=true;var vb=document.getElementById('vpBtn');if(vb)vb.click();return}var sb=e.target.closest('.star');if(sb){var sk=sb.dataset.st,ix=st.rl.indexOf(sk);if(ix>=0)st.rl.splice(ix,1);else st.rl.push(sk);save();draw();return}var rb=e.target.closest('[data-ri]');if(rb){st.ri=rb.dataset.ri;save();autoRot();draw();return}var r=e.target.closest('.row');if(r){if(r.dataset.k==='mine'){panel.hidden=true;mm(function(M){M.open()})}setSrc(r.dataset.k);if(!on)play();return}var q=e.target.closest('.q button');if(q)setVol(+q.dataset.v)});
+  panel.addEventListener('click',function(e){var fb=e.target.closest('[data-fx]');if(fb){try{localStorage.setItem(fxKey,fb.dataset.fx)}catch(_){}draw();window.vrtFx(panel,1);return}if(e.target.closest('.psw')){if(on)stop();else play();draw();return}if(e.target.closest('.pal')){panel.hidden=true;var vb=document.getElementById('vpBtn');if(vb)vb.click();return}var sb=e.target.closest('.star');if(sb){var sk=sb.dataset.st,ix=st.rl.indexOf(sk);if(ix>=0)st.rl.splice(ix,1);else st.rl.push(sk);save();draw();return}var rb=e.target.closest('[data-ri]');if(rb){st.ri=rb.dataset.ri;save();autoRot();draw();return}var r=e.target.closest('.row');if(r){if(r.dataset.k==='mine'){panel.hidden=true;mm(function(M){M.open()})}setSrc(r.dataset.k);if(!on)play();return}var q=e.target.closest('.q button');if(q)setVol(+q.dataset.v)});
   panel.addEventListener('input',function(e){if(e.target.type==='range')setVol(+e.target.value)});
   panel.addEventListener('change',function(e){var a=e.target.dataset&&e.target.dataset.at;if(a){st[a]=/^\d\d:\d\d$/.test(e.target.value)?e.target.value:'';save();tip(st[a]?'⏰ 每天 '+st[a]+(a==='at'?' 自動開':' 自動關'):'⏰ 已取消')}});
   document.addEventListener('click',function(e){if(!panel.hidden&&!panel.contains(e.target)&&!box.contains(e.target))panel.hidden=true},true);
   window.addEventListener('resize',function(){box._re=1;dock();place()},{passive:true});draw();place();
   if(box.classList.contains('float')&&!box.classList.contains('bl')){var n=0,iv=setInterval(function(){var had=box.classList.contains('sm');if(document.getElementById('vrtLangSw')&&!had){box.classList.add('sm');box.classList.remove('mini');box.classList.remove('pill')}place();if(++n>12)clearInterval(iv)},500);setInterval(function(){if(!document.hidden&&(!panel||panel.hidden))place()},2000)}
-  var was=false;try{was=sessionStorage.getItem('vrt_music_on')==='1'}catch(e){} if(was)play();
+  var was=false;try{was=pauseScoped?localStorage.getItem(musicOnKey)==='1':sessionStorage.getItem('vrt_music_on')==='1'}catch(e){} if(was)play();
   return true }
  /* ✨ 重點卡（Keynote）換上一張／下一張、點開時的翻頁特效：翻書／推入／淡入／縮放／關。各平台的 Keynote 呼叫 window.vrtFx(卡片, 方向)。只做動畫，不動資料。 */
  var FXS=[['push','推入'],['flip','翻書'],['fade','淡入'],['zoom','縮放'],['off','關']];   /* 11/23 Paul：預設用不誇張的「推入」，各平台一致；點開＝由左向右出現 */
- function fxGet(){var k='push';try{k=localStorage.getItem('vrt_fx2')||'push'}catch(e){}return FXS.some(function(f){return f[0]===k})?k:'push'}
+ function fxGet(){var fallback=pauseScoped?'off':'push',k=fallback;try{k=localStorage.getItem(fxKey)||fallback}catch(e){}return FXS.some(function(f){return f[0]===k})?k:fallback}
  window.vrtFx=function(el,dir,open,axis,snap){try{var k=fxGet();if(k==='off'||!el||!el.animate){if(snap&&snap.parentNode)snap.parentNode.removeChild(snap);return}if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){if(snap&&snap.parentNode)snap.parentNode.removeChild(snap);return}
    var d=dir<0?-1:1,kf,ms=380,o0=el.style.transformOrigin,ease='cubic-bezier(.22,.61,.36,1)';
    try{(el.getAnimations?el.getAnimations():[]).forEach(function(x){if(x.id==='vrtfx')x.cancel()})}catch(_){}
@@ -184,7 +186,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
  function perIdx(ri){var n=Date.now(),d=Math.floor((n-new Date().getTimezoneOffset()*6e4)/864e5);return ri==='h'?Math.floor(n/36e5):ri==='d'?d:ri==='w'?Math.floor((d+3)/7):-1}
  function autoRot(){try{if(st.ri==='off')return;var L=st.rl.filter(function(k){return SRC.some(function(x){return x.k===k})});if(L.length<2)return;var k=L[perIdx(st.ri)%L.length];if(k&&k!==st.src){st.src=k;save();if(on){play();tip('🔁 換台：'+(SRC.filter(function(x){return x.k===k})[0]||{}).t)}else draw()}}catch(e){}}
  function clockTick(){try{autoRot();var t=new Date(),hm=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2),day=t.toDateString(),fired='';try{fired=localStorage.getItem('vrt_music_fired')||''}catch(_){}
-   if(st.at&&hm===st.at&&fired!==day+' on '+hm){try{localStorage.setItem('vrt_music_fired',day+' on '+hm)}catch(_){}if(!on){play();tip('⏰ '+hm+' 音樂開了 · Music on')}}
+   if(st.at&&hm===st.at&&fired!==day+' on '+hm&&(!pauseScoped||localStorage.getItem(musicKey)!==null)){try{localStorage.setItem('vrt_music_fired',day+' on '+hm)}catch(_){}if(!on){play();tip('⏰ '+hm+' 音樂開了 · Music on')}}
    if(st.ao&&hm===st.ao&&fired!==day+' off '+hm){try{localStorage.setItem('vrt_music_fired',day+' off '+hm)}catch(_){}if(on){stop();tip('⏰ '+hm+' 音樂關了 · Music off')}}}catch(e){}}
  setInterval(clockTick,20000);setTimeout(autoRot,1500);
  /* v2.16 休眠／離開畫面超過 30 分鐘：音樂自動停；回到畫面再接著播（到設定的關閉時間或離開頁面為止） */
@@ -194,7 +196,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
    if(document.hidden){hidAt=Date.now();clearTimeout(slT);if(on)slT=setTimeout(function(){if(document.hidden&&on){stop();slept=true}},30*60e3)}
    else{clearTimeout(slT);if(on&&hidAt&&Date.now()-hidAt>=30*60e3){stop();slept=true}
     if(slept){slept=false;if(!pastOff()){play();tip('▶️ 歡迎回來，音樂繼續 · Music resumed')}}hidAt=0}}catch(e){}});
- window.addEventListener('vrt-mymusic',function(e){var pl=e.detail&&e.detail.playing;if(pl){if(st.src!=='mine'){st.src='mine';save()}if(!on){on=true;radioStop();genStop();try{sessionStorage.setItem('vrt_music_on','1')}catch(_){}}draw()}});
+ window.addEventListener('vrt-mymusic',function(e){var pl=e.detail&&e.detail.playing;if(pl){if(st.src!=='mine'){st.src='mine';save()}if(!on){on=true;radioStop();genStop();rememberOn(true)}draw()}});
  window.vrtMusic={place:function(){place()},toggle:function(){on?stop():play()},set:setSrc,vol:setVol,state:function(){return {on:on,src:st.src,v:st.v,ctx:ctx&&ctx.state,nodes:nodes.length,radio:!!radio,wait:waitGesture}}};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 })();
@@ -213,7 +215,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
     ③ PSJERP／PSJHR／PSJGA 的顏色是它們自己的主題在管（卡片有自己的層次），這裡只多給「🧱 壁紙」。
     ④ 壁紙不再蓋在最上層（會蓋過卡片，卡片就不凸了）——改成畫在「頁面底色那一層」，卡片、按鈕自然壓在花紋上面。 */
  var PLAT=(P.split('/')[1]||'root'),KEY='vrt_pal:'+PLAT,WPONLY=/^(psjerp|psjhr|psjgas)$/.test(PLAT),GCK=PLAT==='ac-gascheck';
- var FLATDEF=/^(ac-hra-portal|ac-hra-pay|ac-gascheck|ac-ga-exp|ac-gas-sec|ac-audit)$/.test(PLAT);   /* v2.20 Paul 11/25：這六個平台預設平面，要 3D 再自己選；PSJ 系列、Admin 維持 3D */
+ var FLATDEF=/^(ac-hra-portal|ac-hra-pay|ac-gascheck|ac-ga-exp|ac-gas-sec|ac-audit|psjhr|psjgas)$/.test(PLAT);   /* v2.20 Paul 11/25：這六個平台預設平面，要 3D 再自己選；PSJ 系列、Admin 維持 3D */
  var PROD=/^\/vrt-prod\//.test(P);   /* 生產平台：2026-11-23 起也用這個調色盤（原本入口頁的 🎨 收進來）；明暗沿用它自己的 ☀️／🌙（vrt-theme），這裡不另外做深色 */
  try{if(window.top!==window&&window.top.location.origin===location.origin)return}catch(e){}
  /* [key, 名稱, 色票顏色, 蓋上去的色片（深色系＝整頁反相後再蓋這個色，算好會剛好變成色票那個顏色）, 是否深色] */
