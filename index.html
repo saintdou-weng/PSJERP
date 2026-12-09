@@ -2738,6 +2738,7 @@ function showLogin(){$('#login').hidden=false;applyStatic()}
 async function init(){
  $('#page').innerHTML=`<div class="note">${tt('載入資料中…','Loading data…')}</div>`;
  await IDB.open(); await loadDB();
+ setTimeout(()=>window.crImportProdSource?.(),1200);
  document.documentElement.dataset.theme='light'; LS.set('oneerp_theme','light');
  $$('#langSw button').forEach(b=>b.onclick=()=>setLang(+b.dataset.l));
  $('#themeBtn').onclick=toggleTheme; $('#menuBtn').onclick=()=>$('#rail').classList.toggle('open');
@@ -5624,14 +5625,28 @@ ${isDark()?'img,video,picture{filter:invert(1) hue-rotate(180deg)}':''}`; }
  window.crImport=async function(inp){ const files=[...(inp.files||[])]; inp.value=''; if(!files.length)return; if(!window.XLSX){toast(L('Excel 元件未載入','Excel library not loaded'));return}
   let ok=0; for(const f of files){ try{ const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true}); const t=detect(wb); if(!t){toast(L('看不出是哪一份報表：','Unknown report: ')+f.name);continue}
     const P=t==='stat'?parseStat(wb,f.name):t==='ship'?parseShip(wb,f.name):parseVol(wb,f.name);
+    if(!P.recs.length)throw Error('沒有有效資料列，不覆蓋舊報表');
     const key=KEYS[t]; const recs=P.recs.map((r,i)=>Object.assign({id:'xr'+t+i+'_'+Date.now().toString(36),import_key:key,source_system:'CUSTOMER_REPORT',source_file:f.name},r));
     const meta={key,rep:'xrep',fn:'XREP',file:f.name,rows:recs.length,at:nowStamp(),dirty:true,version:null,cloud:false,t,snap:P.meta.snap,checks:P.meta.checks,title:P.meta.title||'',range:[P.meta.snap||today(),P.meta.snap||today()]};
     storeBatch('xrep',key,meta,recs); if(window.markDS)markDS('xreports'); ok++;
     try{(DB.importlog=DB.importlog||[]).unshift({at:meta.at,rep:'xrep',file:f.name,key,added:recs.length,user:'paul.weng'})}catch(e){}
     CR.src[t]='local'; toast(L('已匯入 ','Imported ')+({stat:'訂單總表',ship:'月出貨排程',vol:'年度訂單量'})[t]+' · '+fmt(recs.length)+L(' 列',' rows'))
    }catch(e){ console.error(e); toast(L('匯入失敗：','Import failed: ')+f.name+' · '+(e.message||e)) } }
-  if(ok){ GC.clear(); persist(); rerender(); if(cloudReady&&cloudReady())setTimeout(()=>cloudSync(false),400) } };
+  if(ok){ GC.clear(); persist(); rerender(); if(cloudReady&&cloudReady())setTimeout(()=>cloudSync(false),400) } return ok; };
 
+
+ // PROD annual-order source: explicit one-file transfer into the existing customer-report importer.
+ window.crImportProdSource=async function(){
+  if(location.hash.split('/')[0]!=='#custrep'||MODE!=='real')return;
+  let id;try{id=localStorage.getItem('vrt_yearly_source_to_erp_v1')}catch(e){return}if(!id||!id.startsWith('yearlyorder|'))return;
+  if(window.__crSourceBusy)return;window.__crSourceBusy=true;
+  try{const record=await new Promise((ok,no)=>{const q=indexedDB.open('VRT_ReportSources_v1',1);q.onupgradeneeded=()=>{q.transaction.abort();no(Error('此裝置沒有 PROD 原件'))};q.onerror=()=>no(q.error);q.onsuccess=()=>{const d=q.result;try{const t=d.transaction('files','readonly'),a=t.objectStore('files').get(id);a.onsuccess=()=>{d.close();ok(a.result)};a.onerror=()=>{d.close();no(a.error)}}catch(e){d.close();no(e)}}});
+   if(!record||record.kind!=='yearlyorder'||!record.blob)throw Error('找不到待匯入的客戶年表原件');
+   if(!record.parsed?.records?.length)throw Error('年表月份／年份尚未核對，不覆蓋 ERP 已有報表');
+   const n=await window.crImport({files:[new File([record.blob],record.name,{type:record.blob.type})],value:''});if(n!==1)throw Error('年表匯入未完成');
+   localStorage.removeItem('vrt_yearly_source_to_erp_v1');toast('PROD 客戶年表已交由原客戶報表匯入器保存；雲端依原同步流程');
+  }catch(e){toast('PROD 客戶年表待核：'+e.message)}finally{window.__crSourceBusy=false}
+ };
  /* ══════════ 2. 生產平台雲端（唯讀）══════════ */
  const CR={view:LS.get('psjerp_cr_view','sum'),cust:'',jf:'',src:LS.get('psjerp_cr_src',{}),prod:{},busy:false};
  async function prodLoad(tool,force){ const ck='prodcache#'+tool; let c=null; try{c=await IDB.get(ck)}catch(e){} c=c&&c.b?c:{h:{},b:{}};
