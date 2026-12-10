@@ -19,7 +19,7 @@
    同一個瀏覽器分頁裡開著音樂換頁：新頁面會接著播（瀏覽器若擋自動播放，點一下畫面任何地方就接上）。
    內嵌在別的平台（iframe）且外層已有開關時，內層不再出現第二顆。 */
 /* 2026-12-10：表格往右拉時第一欄固定（vrt-sticky-col-v1.js），PSJERP／PSJHR／PSJGA／PROD 共用 */
-(function(){try{if(!window.VRTStickyCol&&!document.querySelector('script[data-vsc]')){var s=document.createElement('script');s.src='https://saintdou-weng.github.io/PSJERP/vrt-sticky-col-v1.js?v=20261210.1';s.defer=true;s.setAttribute('data-vsc','1');(document.head||document.documentElement).appendChild(s)}}catch(e){}})();
+(function(){try{if(!window.VRTStickyCol&&!document.querySelector('script[data-vsc]')){var s=document.createElement('script');s.src='https://saintdou-weng.github.io/PSJERP/vrt-sticky-col-v1.js?v=20261210.2';s.defer=true;s.setAttribute('data-vsc','1');(document.head||document.documentElement).appendChild(s)}}catch(e){}})();
 
 /* v2.18（2026-11-25 Paul：生產平台訂單卡片字變白色看不清楚）：頁面用 color-mix() 做半透明卡片時，瀏覽器回報的顏色是「color(srgb 1 1 1 / 0.86)」，
    以前直接抓數字會當成 rgb(1,1,1)＝黑色 → 以為卡片是深色、把字改成白色。這裡先把 color(srgb …) 換成正常的 rgba(…) 再判斷。 */
