@@ -38,13 +38,14 @@ function apply(t){if(t.classList.contains('no-sticky-col')||t.closest('.no-stick
  var cap=Math.min(w.innerWidth*(w.innerWidth<=640?.30:.34),150),fc=t.rows[0].cells[0];if(fc&&fc.offsetWidth>cap+8)t.classList.add('vsc-wide');
  if(!sc.__vsc){sc.__vsc=1;var f=function(){sc.classList.toggle('vsc-scrolled',sc.scrollLeft>2)};sc.addEventListener('scroll',f,{passive:true});f()}}
 /* 分頁裡內嵌的其他平台頁面（同網域 iframe，例如 PSJGA 裡的 GASCheck／SEC／GA-EXP，PSJERP 裡的 PROD）也自動套用 */
-var SRC='https://saintdou-weng.github.io/PSJERP/vrt-sticky-col-v1.js?v=20261210.4';
+var SRC='https://saintdou-weng.github.io/PSJERP/vrt-sticky-col-v1.js?v=20261210.5';
 function frames(){try{d.querySelectorAll('iframe').forEach(function(f){try{var cw=f.contentWindow,cd=f.contentDocument;if(!f.__vscL){f.__vscL=1;f.addEventListener('load',function(){setTimeout(frames,300)})}
  if(!cd||!cd.head||cw.VRTStickyCol||cd.querySelector('script[data-vsc]'))return;var x=cd.createElement('script');x.src=SRC;x.setAttribute('data-vsc','1');cd.head.appendChild(x)}catch(_){}})}catch(_){}}
 var q=0;function scan(){q=0;try{css();d.querySelectorAll('table').forEach(apply);frames()}catch(e){}}
-function queue(){if(q)return;q=1;(w.requestIdleCallback||function(f){return setTimeout(f,120)})(scan,{timeout:600})}
+/* v1.1.1 只用 setTimeout（requestIdleCallback 在某些內嵌頁不會回呼，旗標卡住後就再也不重掃） */
+function queue(){if(q&&Date.now()-q<1500)return;q=Date.now();setTimeout(scan,150)}
 function start(){scan();try{new MutationObserver(function(rs){for(var i=0;i<rs.length;i++){var r=rs[i];for(var j=0;j<r.addedNodes.length;j++){var n=r.addedNodes[j];if(n.nodeType===1&&(n.tagName==='TABLE'||n.tagName==='TR'||n.querySelector&&n.querySelector('table,tr'))){queue();return}}}}).observe(d.body,{childList:true,subtree:true})}catch(e){}
  w.addEventListener('resize',queue,{passive:true});d.addEventListener('click',function(){setTimeout(queue,250)},true);setTimeout(queue,1500);setTimeout(queue,4000)}
 if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',start);else start();
-w.VRTStickyCol={version:'1.1',scan:queue};
+w.VRTStickyCol={version:'1.1.1',scan:queue};
 })(window,document);
