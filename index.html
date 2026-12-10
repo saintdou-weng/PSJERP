@@ -1183,7 +1183,7 @@ function storeBatch(rep,key,meta,recs){
   Object.keys(DB[sn]).forEach(d=>{if(d===asof){removed+=DB[sn][d].length;delete DB[sn][d]}});
   if(!cur||asof>=cur){if(cur&&cur!==asof&&DB[ds].length)DB[sn][cur]=DB[ds].filter(x=>!x.deleted_at);if(cur===asof)removed+=DB[ds].length;DB[ds]=recs;DB.asof[ds]=asof}
   else DB[sn][asof]=recs}
- else{const before=DB[ds].length;if(rep==='cod550'){const ods=new Set(recs.map(r=>r.od_no).filter(Boolean));DB[ds]=DB[ds].filter(x=>x.import_key!==key&&!(ods.has(x.od_no)&&x.source_system==='LEGACY_ERP'))}else DB[ds]=DB[ds].filter(x=>x.import_key!==key);removed=before-DB[ds].length;for(const r of recs)DB[ds].push(r)}
+ else{const before=DB[ds].length;if(rep==='cod550'){const ods=new Set(recs.map(r=>r.od_no).filter(Boolean));DB[ds]=DB[ds].filter(x=>x.import_key!==key&&!(ods.has(x.od_no)&&x.source_system==='LEGACY_ERP'))}else if(rep==='cst78x'){const ins=new Set(recs.map(r=>r.issue_no).filter(Boolean));DB[ds]=DB[ds].filter(x=>x.import_key!==key&&!(x.source_system==='LEGACY_ERP'&&ins.has(x.issue_no)))}else DB[ds]=DB[ds].filter(x=>x.import_key!==key);removed=before-DB[ds].length;for(const r of recs)DB[ds].push(r)}
  if(rep==='cod700'){DB.ordidx=DB.ordidx||{};recs.forEach(o=>{const k=keyN(o.my_no);const x=DB.ordidx[k]||(DB.ordidx[k]={});if(!x.date)x.date=o.order_date;if(!x.cust)x.cust=o.cust;if(!x.style)x.style=o.style;if(!x.od_no&&o.od_no)x.od_no=o.od_no})}
  if(rep==='cod550'){DB.ordidx=DB.ordidx||{};recs.forEach(b=>{if(b.my_no&&!DB.ordidx[keyN(b.my_no)])DB.ordidx[keyN(b.my_no)]={od_no:b.od_no,date:b.order_date,cust:b.cust,style:b.style}})}
  const updated=enrichOrders();
@@ -3165,8 +3165,11 @@ function parseARA40(aoa,file,rep){
 })();
 /* ---------- v0.7.4：W_CST780／785 主副料領料（N19–N24.txt）、W_CBA220／230 主副料基本資料（N26／N27.txt） ---------- */
 function parseCST78X(aoa,file,rep){
- const hi=hdrIdx(aoa,['ma_date','ma_no','mas_id','qty'],5); if(hi<0)throw new Error('找不到表頭（ma_date / ma_no / mas_id / qty）');
- const H=headerMap(aoa[hi]); const g=(r,n)=>H[n]!=null?r[H[n]]:''; const rows=[]; let skip=0;
+ let hi=hdrIdx(aoa,['ma_date','ma_no','mas_id','qty'],5); let ZH=false;
+ if(hi<0){hi=hdrIdx(aoa,['領料單號','異動日期','料號','領用量'],12); ZH=hi>=0}
+ if(hi<0)throw new Error('找不到表頭（ma_date / ma_no / mas_id / qty，或預覽 Excel 的 領料單號 / 異動日期 / 料號 / 領用量）');
+ const H=headerMap(aoa[hi]); const ZHMAP={ma_date:'異動日期',ma_no:'領料單號',od_no:'自編單號',style_id:'款式代號',mas_id:'料號',t_name:'料品名稱',color_no:'色號',width:'幅寬',weight:'碼重',lot_qty:'疋數',ps_qty:'生產件數',ps_cost_yn:'計算件數',qty:'領用量',unit_id_u:'單位',whs_id:'倉庫',loc_id:'儲位'};
+ const g=(r,n)=>{const k=ZH&&ZHMAP[n]?ZHMAP[n]:n; return H[k]!=null?r[H[k]]:''}; const rows=[]; let skip=0;
  for(let i=hi+1;i<aoa.length;i++){const r=aoa[i]; const no=cellS(g(r,'ma_no')); if(!no||!/^D[A-Z]\d/i.test(no)){if(r.some(x=>cellS(x)))skip++;continue}
   rows.push({issue_no:no,type:/^DM/i.test(no)?'main':'trim',issue_date:dayOf(g(r,'ma_date')),od_no:cellS(g(r,'od_no')),my_no:cellS(g(r,'my_no')),style:cellS(g(r,'style_id')),
    material_no:cellS(g(r,'mas_id')),material:cellS(g(r,'t_name')),color:cellS(g(r,'color_no')),size:cellS(g(r,'size')),width:numV(g(r,'width')),weight:numV(g(r,'weight')),
@@ -3192,7 +3195,7 @@ function parseCBA22X(aoa,file,rep){
 }
 (function(){
  Object.assign(PARSERS,{parseCST78X,parseCBA22X});
- REPORTS.push({k:'cst78x',fn:'W_CST780/785',zh:'主副料領料',en:'Material issues',ds:'issues',parser:'parseCST78X',hdr:['ma_date','ma_no','mas_id','qty'],use:['每次領料：日期、製單、料號、數量','Every material issue: date, order, item, qty'],file:'N19（主料）、N20–N24（副料）',sop:'—'},
+ REPORTS.push({k:'cst78x',fn:'W_CST780/785',zh:'主副料領料',en:'Material issues',ds:'issues',parser:'parseCST78X',hdr:null,hdrFn:rows=>rows.some(x=>['ma_date','ma_no','mas_id','qty'].every(h=>x.includes(h))||['領料單號','異動日期','料號','領用量'].every(h=>x.includes(h))),use:['每次領料：日期、製單、料號、數量','Every material issue: date, order, item, qty'],file:'N19（主料）、N20–N24（副料）',sop:'—'},
   {k:'cba22x',fn:'W_CBA220/230',zh:'主副料基本資料',en:'Material master',ds:'materials',parser:'parseCBA22X',hdr:['mas_id','mas_type','mas_name','vend_id'],use:['料號、品名、單位、廠商、幅寬克重、成分','Item, name, unit, supplier, width/weight, composition'],file:'N26（主料）、N27（副料）',sop:'—'});
  Object.assign(REP_DS,{cst78x:'issues',cba22x:'materials'}); Object.assign(REP_SHEET,{cst78x:'ISSUE',cba22x:'MATERIAL'});
  COVER.splice(COVER.findIndex(c=>c[1]==='cpu320')+1,0,['issues','cst78x','W_CST780/785 領料'],['materials','cba22x','W_CBA220/230 料品主檔']);
