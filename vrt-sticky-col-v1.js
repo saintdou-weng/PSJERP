@@ -22,7 +22,8 @@ function scrollerOf(t){for(var e=t.parentElement,i=0;e&&i<6&&e!==d.body;e=e.pare
 function opaqueBg(e){for(;e&&e!==d.documentElement;e=e.parentElement){var c=getComputedStyle(e).backgroundColor;if(c&&c!=='transparent'&&!/rgba\([^)]*,\s*0\s*\)$/.test(c)){var m=c.match(/rgba?\(([^)]+)\)/);if(m){var p=m[1].split(',').map(Number);if(p.length<4||p[3]>=.85)return c;return 'rgb('+p[0]+','+p[1]+','+p[2]+')'}return c}}
  var b=getComputedStyle(d.body).backgroundColor;return(b&&b!=='transparent'&&!/,\s*0\)$/.test(b))?b:'#fff'}
 function firstCells(t){var out=[];var rows=t.rows;for(var i=0;i<rows.length;i++){var c=rows[i].cells[0];if(!c||c.colSpan>1)continue;if(rows[i].closest('table')!==t)continue;out.push(c)}return out}
-function already(t){var c=t.rows[0]&&t.rows[0].cells[0];if(!c)return true;if(c.classList.contains('vsc-c'))return false;return getComputedStyle(c).position==='sticky'}
+/* 已經固定在左邊才跳過；只是表頭固定在上方（sticky top）的不算 */
+function already(t){var r=(t.tBodies[0]&&t.tBodies[0].rows[0])||t.rows[1]||t.rows[0];var c=r&&r.cells[0];if(!c)return true;if(c.classList.contains('vsc-c'))return false;var cs=getComputedStyle(c);return cs.position==='sticky'&&cs.left!=='auto'}
 function apply(t){if(t.classList.contains('no-sticky-col')||t.closest('.no-sticky-col'))return;if(!t.rows||t.rows.length<2)return;
  var sc=scrollerOf(t);var need=sc&&sc.scrollWidth>sc.clientWidth+6;
  if(!need){if(t.classList.contains('vsc-on')){t.classList.remove('vsc-on');t.querySelectorAll('.vsc-c').forEach(function(c){c.classList.remove('vsc-c')})}return}
@@ -33,7 +34,7 @@ function apply(t){if(t.classList.contains('no-sticky-col')||t.closest('.no-stick
  var cap=Math.min(w.innerWidth*(w.innerWidth<=640?.30:.34),150),fc=t.rows[0].cells[0];if(fc&&fc.offsetWidth>cap+8)t.classList.add('vsc-wide');
  if(!sc.__vsc){sc.__vsc=1;var f=function(){sc.classList.toggle('vsc-scrolled',sc.scrollLeft>2)};sc.addEventListener('scroll',f,{passive:true});f()}}
 /* 分頁裡內嵌的其他平台頁面（同網域 iframe，例如 PSJGA 裡的 GASCheck／SEC／GA-EXP，PSJERP 裡的 PROD）也自動套用 */
-var SRC='https://saintdou-weng.github.io/PSJERP/vrt-sticky-col-v1.js?v=20261210.2';
+var SRC='https://saintdou-weng.github.io/PSJERP/vrt-sticky-col-v1.js?v=20261210.3';
 function frames(){try{d.querySelectorAll('iframe').forEach(function(f){try{var cw=f.contentWindow,cd=f.contentDocument;if(!f.__vscL){f.__vscL=1;f.addEventListener('load',function(){setTimeout(frames,300)})}
  if(!cd||!cd.head||cw.VRTStickyCol||cd.querySelector('script[data-vsc]'))return;var x=cd.createElement('script');x.src=SRC;x.setAttribute('data-vsc','1');cd.head.appendChild(x)}catch(_){}})}catch(_){}}
 var q=0;function scan(){q=0;try{css();d.querySelectorAll('table').forEach(apply);frames()}catch(e){}}
