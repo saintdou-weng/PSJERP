@@ -1,19 +1,33 @@
 (()=>{'use strict';const d=document,p=location.pathname.toLowerCase().split('/')[1],ga=p==='psjgas';if(!['psjgas','psjerp','psjhr'].includes(p)||window.VRTPsjAdminGraph)return;window.VRTPsjAdminGraph=true;const $=id=>d.getElementById(id),PREFKEY='psj_admin_cosmic_v2_'+p,get=(k,f)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??f}catch(_){return f}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}},lang=()=>/^en/i.test(d.documentElement.lang)?'en':/^km/i.test(d.documentElement.lang)?'km':'zh',t=(z,e,k)=>lang()==='en'?e:lang()==='km'?(k||e):z,E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),nm=o=>o.name,pages=s=>s.items;
-let SYS=[],status={},signature='',classic=true,root=null,host=null,queued=false,graphDirty=true;const CAR=()=>SYS;
+let SYS=[],status={},signature='',classic=true,root=null,host=null,queued=false,graphDirty=true;let houseMode=false,houseMount=null,houseSig='',houseLoad=null,houseTicket=0;const CAR=()=>SYS;
 function groups(){let list=[],g;const nav=ga?d.querySelector('#ga-sidebar'):d.querySelector('#nav');if(!nav)return list;const icons=['◈','👥','🛡','📋','🏭','📦','⚙','📊'];for(const el of nav.querySelectorAll(ga?'.nav-caption,.nav-btn':'.nav-g,a[href^="#"]')){if(el.matches('.nav-caption,.nav-g')){g={id:'g'+list.length,name:el.textContent.trim(),icon:icons[list.length%icons.length],items:[]};list.push(g);continue}const k=ga?el.dataset.route:el.getAttribute('href')?.slice(1);if(!k||k==='dashboard'||k==='overview')continue;if(!g){g={id:'g0',name:t('功能','Functions','មុខងារ'),icon:'◈',items:[]};list.push(g)}const label=(el.querySelector(ga?'span':'span:not(.ic):not(.ct):not(.bd)')||el).textContent.trim();if(label)g.items.push({k,name:label,ic:el.querySelector('.ic')?.textContent.trim()||'✦'});}return list.filter(x=>x.items.length)}
 function open(id,k){if(!k)return;const nav=ga?d.querySelector('#ga-sidebar'):d.querySelector('#nav');const el=[...(nav?.querySelectorAll(ga?'[data-route]':'a[href^="#"]')||[])].find(x=>(ga?x.dataset.route:x.getAttribute('href')?.slice(1))===k);if(el)el.click();else location.hash=k;}
-function showCards(on){
- classic=on;if(!root?.isConnected)return;
- const graph=$('osGraphHome');graph.hidden=on;
- for(const button of root.querySelectorAll('[data-mode]'))button.setAttribute('aria-pressed',String((button.dataset.mode==='cards')===on));
+function stopHouse(){houseTicket++;houseMount?.stop();houseMount=null;houseSig='';}
+function loadHouse(){
+ if(window.VRTPsjHouse)return Promise.resolve(window.VRTPsjHouse);
+ if(!houseLoad)houseLoad=new Promise((resolve,reject)=>{let sc=d.createElement('script');sc.src='https://saintdou-weng.github.io/PSJERP/house-nav-v1.js?v=20261210.1';sc.onload=()=>window.VRTPsjHouse?resolve(window.VRTPsjHouse):reject(Error('House module unavailable'));sc.onerror=()=>{sc.remove();reject(Error('House module unavailable'))};d.head.append(sc)}).catch(e=>{houseLoad=null;throw e});
+ return houseLoad;
+}
+function mountHouse(){
+ const h=$('psjHouseHome');if(!h||h.hidden)return;
+ let sig=signature+'|'+lang();
+ if(houseMount&&houseSig===sig)return;
+ stopHouse();let ticket=houseTicket;h.textContent=t('載入房屋模型…','Loading house model…','កំពុងផ្ទុក');
+ loadHouse().then(api=>{if(ticket!==houseTicket||!houseMode||!h.isConnected||h.hidden)return;h.textContent='';houseMount=api.mount(h,SYS,open,p,t);houseSig=sig;}).catch(e=>{if(ticket!==houseTicket||!h.isConnected)return;h.textContent=t('房屋載入失敗，請切換選單後重試。','House unavailable. Switch menus and try again.','មិនអាចផ្ទុកបាន');console.warn(e);});
+}
+function showCards(on,house=false){
+ classic=on;houseMode=house;if(!root?.isConnected)return;
+ const graph=$('osGraphHome'),h=$('psjHouseHome');graph.hidden=on||house;h.hidden=!house;
+ for(const button of root.querySelectorAll('[data-mode]'))button.setAttribute('aria-pressed',String(button.dataset.mode===(house?'house':on?'cards':'graph')));
  const content=$('ga-content');
  if(ga)content?.classList.toggle('psjCosmicHidden',!on);
  else for(const child of root.parentElement.children)if(child!==root)child.classList.toggle('psjCosmicHidden',!on);
- if(on)window.VRTMenuFullscreen?.exit();
- else if(graphDirty){osGraphRender();graphDirty=false;}
+ if(on||house)window.VRTMenuFullscreen?.exit();
+ if(house){if(graph.childNodes.length){graph.replaceChildren();graphDirty=true;}mountHouse();}
+ else{if(houseMount||!h.hidden)stopHouse();else houseTicket++;if(!on&&graphDirty){osGraphRender();graphDirty=false;}}
 }
 function homeRoute(hash){return !hash||hash===(ga?'#overview':'#dashboard');}
-function resetMode(){classic=true;osSettingsOpen=false;}
+function resetMode(){classic=true;houseMode=false;stopHouse();osSettingsOpen=false;}
 function refresh(){
  if(!homeRoute(location.hash)){
   resetMode();
@@ -26,18 +40,18 @@ function refresh(){
  const sig=JSON.stringify(list);
  if(sig!==signature){graphDirty=true;osGraphFocus='';SYS=list;signature=sig;}
  if(!root?.isConnected){
-  root=d.createElement('div');root.id='vrtCosmic';root.dataset.version='PSJ-COSMIC-20261208.10';
-  root.innerHTML='<div class="psjCosmicBar"><button type="button" data-mode="cards" aria-pressed="true"></button><button type="button" data-mode="graph" aria-pressed="false"></button><small class="psj-cosmic-version">v20261208.10</small></div><section id="osGraphHome" hidden></section>';
+  root=d.createElement('div');root.id='vrtCosmic';root.dataset.version='PSJ-COSMIC-20261210.1';
+  root.innerHTML='<div class="psjCosmicBar"><button type="button" data-mode="cards" aria-pressed="true"></button><button type="button" data-mode="graph" aria-pressed="false"></button><button type="button" data-mode="house" aria-pressed="false"></button><small class="psj-cosmic-version">v20261210.1</small></div><section id="osGraphHome" hidden></section><section id="psjHouseHome" hidden></section>';
   if(ga)content.before(root);else content.prepend(root);
-  root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>showCards(b.dataset.mode==='cards'));
+  root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>showCards(b.dataset.mode==='cards',b.dataset.mode==='house'));
   graphDirty=true;osGraphFocus='';
  }
  if(root.lang!==lang()){
   root.lang=lang();
   root.querySelector('[data-mode="cards"]').textContent='▦ '+t('卡片選單','Card menu','កាត');
-  root.querySelector('[data-mode="graph"]').textContent='◈ '+t('動態選單','Dynamic menu','បណ្តាញ');
+  root.querySelector('[data-mode="graph"]').textContent='◈ '+t('動態選單','Dynamic menu','បណ្តាញ');root.querySelector('[data-mode="house"]').textContent='⌂ '+t('3D 房屋','3D House','ផ្ទះ 3D');
  }
- showCards(classic);
+ showCards(classic,houseMode);
 }
 function queue(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;refresh()})}
 
