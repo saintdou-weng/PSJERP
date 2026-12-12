@@ -4567,8 +4567,14 @@ async function syncTpl(man){
   return null }
  const shiftAnchor=(g,a,dir)=>{ const d=new Date((a||ymd(TODAY))+'T00:00:00'); if(g==='D')d.setMonth(d.getMonth()+dir); else d.setFullYear(d.getFullYear()+dir); return ymd(d) };
  window.sfShift=dir=>sfSet('anchor',shiftAnchor(SF.g,SF.anchor,dir));
+ const sfMultiKeys=['cust','cat','src','st','img','style'];
+ const sfValues=k=>Array.isArray(SF[k])?SF[k].filter(Boolean):SF[k]?[SF[k]]:[];
+ const sfMatch=(k,p)=>!sfValues(k).length||sfValues(k).some(p);
+ window.sfMultiSet=(k,el)=>sfSet(k,[...el.selectedOptions].map(o=>o.value).filter(Boolean));
+ window.sfMultiClear=()=>{for(const k of sfMultiKeys)SF[k]=[];SF.q='';SF.page=0;LS.set('psjerp_sf',SF);rerender()};
+ const sfOpt=(k,v,l)=>'<option value="'+esc(v)+'" '+(sfValues(k).includes(v)?'selected':'')+'>'+esc(l)+'</option>';
  function filtered(){ const I=styleIdx(); const q=ks(SF.q);
-  let r=I.list.filter(s=>(!SF.cust||s.custs.includes(SF.cust))&&(!SF.cat||s.cat===SF.cat)&&(!SF.src||(SF.src==='none'?!s.cur:(s.cur&&s.cur.src===SF.src)))&&(!SF.st||(SF.st==='open'?s.orders.open>0:SF.st==='sew90'?s.sew.last>=ymd(new Date(TODAY.getTime()-90*864e5)):SF.st==='diff'?(s.erp&&s.ie[0]&&Math.abs((+s.erp.smv||0)-s.ie[0].v)>0.05*s.ie[0].v):true))&&(!SF.img||(SF.img==='has'?hasImg(s.sk):!hasImg(s.sk)))&&(!q||s.sk.includes(q)||ks(s.name).includes(q)||s.custs.some(c=>ks(c).includes(q))));
+  let r=I.list.filter(s=>sfMatch('cust',v=>s.custs.includes(v))&&sfMatch('cat',v=>s.cat===v)&&sfMatch('src',v=>v==='none'?!s.cur:!!s.cur&&s.cur.src===v)&&sfMatch('st',v=>v==='open'?s.orders.open>0:v==='sew90'?s.sew.last>=ymd(new Date(TODAY.getTime()-90*864e5)):v==='diff'?!!(s.erp&&s.ie[0]&&Math.abs((+s.erp.smv||0)-s.ie[0].v)>0.05*s.ie[0].v):true)&&sfMatch('img',v=>v==='has'?hasImg(s.sk):!hasImg(s.sk))&&sfMatch('style',v=>s.sk===v)&&(!q||s.sk.includes(q)||ks(s.name).includes(q)||s.custs.some(c=>ks(c).includes(q))));
   const so={last:(a,b)=>String(b.sew.last||b.orders.last).localeCompare(String(a.sew.last||a.orders.last)),style:(a,b)=>a.sk.localeCompare(b.sk),pcs:(a,b)=>b.sew.pcs-a.sew.pcs,open:(a,b)=>b.orders.open-a.orders.open,smv:(a,b)=>((b.cur&&b.cur.v)||0)-((a.cur&&a.cur.v)||0)};
   r.sort(so[SF.sort]||so.last); window.STY_LAST=r.map(s=>s.sk); return r }
  function renderStyles(){
@@ -4578,11 +4584,13 @@ async function syncTpl(man){
   const I=styleIdx(); const all=I.list;
   const custs=[...new Set(all.flatMap(s=>s.custs))].sort(), cats=[...new Set(all.map(s=>s.cat).filter(Boolean))].sort();
   h+=`<div class="panel oc-filters"><input class="inp" id="sfq" value="${esc(SF.q)}" placeholder="${L('搜尋款號／款名／客戶','Search style / name / customer')}" oninput="clearTimeout(window._sfT);window._sfT=setTimeout(()=>sfSet('q',this.value.trim()),250)">
-   <select class="inp" onchange="sfSet('cust',this.value)">${opt('',L('全部客戶','All customers'),SF.cust)}${custs.map(c=>opt(c,c,SF.cust)).join('')}</select>
-   <select class="inp" onchange="sfSet('cat',this.value)">${opt('',L('全部類別','All categories'),SF.cat)}${cats.map(c=>opt(c,c,SF.cat)).join('')}</select>
-   <select class="inp" onchange="sfSet('src',this.value)">${opt('',L('SMV 來源：全部','SMV source: all'),SF.src)}${['ie_upd','erp','ie_obd','sew','day'].map(s=>opt(s,srcLbl(s),SF.src)).join('')}${opt('none',L('缺 SMV','no SMV'),SF.src)}</select>
-   <select class="inp" onchange="sfSet('st',this.value)">${opt('',L('全部款式','All styles'),SF.st)}${opt('open',L('有未結訂單','open orders'),SF.st)}${opt('sew90',L('近 90 天有生產','sewn in last 90 days'),SF.st)}${opt('diff',L('ERP 與 IE SMV 不同','ERP ≠ IE SMV'),SF.st)}</select>
-   <select class="inp" onchange="sfSet('img',this.value)">${opt('',tt('樣衣圖：全部','Photo: all','រូបគំរូ: ទាំងអស់'),SF.img)}${opt('has',tt('📷 有樣衣圖','📷 With photo','📷 មានរូប'),SF.img)}${opt('none',tt('無樣衣圖','No photo','គ្មានរូប'),SF.img)}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="sf-cust" onchange="sfMultiSet('cust',this)">${sfOpt('cust','',L('全部客戶','All customers'))}${custs.map(c=>sfOpt('cust',c,c)).join('')}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="sf-cat" onchange="sfMultiSet('cat',this)">${sfOpt('cat','',L('全部類別','All categories'))}${cats.map(c=>sfOpt('cat',c,c)).join('')}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="sf-src" onchange="sfMultiSet('src',this)">${sfOpt('src','',L('SMV 來源：全部','SMV source: all'))}${['ie_upd','erp','ie_obd','sew','day'].map(s=>sfOpt('src',s,srcLbl(s))).join('')}${sfOpt('src','none',L('缺 SMV','no SMV'))}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="sf-st" onchange="sfMultiSet('st',this)">${sfOpt('st','',L('全部款式','All styles'))}${sfOpt('st','open',L('有未結訂單','open orders'))}${sfOpt('st','sew90',L('近 90 天有生產','sewn in last 90 days'))}${sfOpt('st','diff',L('ERP 與 IE SMV 不同','ERP ≠ IE SMV'))}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="sf-img" onchange="sfMultiSet('img',this)">${sfOpt('img','',tt('樣衣圖：全部','Photo: all','រូបគំរូ: ទាំងអស់'))}${sfOpt('img','has',tt('📷 有樣衣圖','📷 With photo','📷 មានរូប'))}${sfOpt('img','none',tt('無樣衣圖','No photo','គ្មានរូប'))}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="sf-style" onchange="sfMultiSet('style',this)"><option value="">${L('款式：全部','All style numbers')}</option>${all.map(x=>sfOpt('style',x.sk,x.style)).join('')}</select>
+   <button class="btn sm" onclick="sfMultiClear()">${L('清除多選','Clear filters')}</button>
    <select class="inp" onchange="sfSet('sort',this.value)">${opt('last',L('最近生產／接單','Latest activity'),SF.sort)}${opt('style',L('款號','Style'),SF.sort)}${opt('pcs',L('累計產量','Total output'),SF.sort)}${opt('open',L('未交量','Open qty'),SF.sort)}${opt('smv',L('SMV 高→低','SMV high→low'),SF.sort)}</select></div>`;
   h+=`<div class="seg" style="margin:10px 0">${[['list',L('款式清單','Style list')],['period',L('日週月年產量','Output by period')]].map(([v,l])=>`<button class="${SF.view===v?'on':''}" onclick="sfSet('view','${v}')">${esc(l)}</button>`).join('')}</div>`;
   const rows=filtered();
@@ -7159,4 +7167,19 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 <script src="cosmic-nav-v1.js?v=20261210.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-liquid-nav.js?v=20261210.24" defer></script>
 <script src="psj-accounting-lists-v1.js?v=20261207.2"></script>
-<script src="../ac-ga-exp/shared/vrt-multi-filter.js?v=20261212.anchor2"></script><script>window.VRTMulti&&VRTMulti.auto()</script></body></html>
+<script src="../ac-ga-exp/shared/vrt-multi-filter.js?v=20261212.anchor2"></script><script>window.VRTMulti&&VRTMulti.auto()</script><style id="psj-mobile-ident-20261212">
+@media(max-width:860px){
+#page .sty-grid{grid-template-columns:minmax(0,1fr)!important;max-width:100%}
+#page .sty-card,#page .sty-body,#page .sty-h,#page .sty-name,#page .sty-smv,#page .panel,#page .kpi{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+#page .sty-body{flex:1 1 0}#page .sty-h,#page .sty-smv{flex-wrap:wrap}
+#page .oc-filters .vrt-mf{flex:1 1 44%;min-width:0;max-width:100%}#page .oc-filters input{max-width:100%;min-width:0}
+#page .tbl-wrap>.t.cards{display:table;width:max-content;min-width:100%}
+#page .tbl-wrap>.t.cards thead{display:table-header-group}
+#page .tbl-wrap>.t.cards tbody{display:table-row-group}#page .tbl-wrap>.t.cards tfoot{display:table-footer-group}
+#page .tbl-wrap>.t.cards tr{display:table-row;width:auto}
+#page .tbl-wrap>.t.cards td,#page .tbl-wrap>.t.cards th{display:table-cell;width:auto;padding:7px 9px;white-space:nowrap;border-bottom:1px solid var(--line);text-align:left}
+#page .tbl-wrap>.t.cards td.r{text-align:right}#page .tbl-wrap>.t.cards td::before{display:none}
+#page .tbl-wrap>.t tr>th:first-child,#page .tbl-wrap>.t tr>td:first-child{position:sticky;left:0;z-index:2;background:var(--surface,#fff);box-shadow:2px 0 3px #0002;max-width:145px;white-space:normal;overflow-wrap:anywhere}
+#page .tbl-wrap>.t tr>th:first-child{z-index:4;background:var(--surface-2,#e2e8f0)}
+}
+</style></body></html>
