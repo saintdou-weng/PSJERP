@@ -1886,8 +1886,8 @@ function cell(r,c){
 }
 const isNumCol=c=>['num','n1','n2','n3','money','money3','pct','smv'].includes(c.tp);
 /* Read-only multi-dimensional ERP report scope */
-const ERP_MF_PAGES=new Set(['purchase','pprice','receiving','materials','issues','stockmove','fabric','accessories','orders','prodorders','bom','shipping','fgstock']);
-const ERP_MF_FIELDS=[['supplier','廠商','Supplier'],['supplier_id','廠商','Supplier'],['cust','客戶','Customer'],['style','款式','Style'],['po_no','客戶 PO','Customer PO'],['purchase_no','採購單','Purchase PO'],['my_no','製單','Production order'],['team','組別','Team'],['line','線別','Line'],['type','類別','Category'],['material_no','料號','Item code'],['material','料品','Material'],['name','料品','Material'],['item','料品','Item'],['color','顏色','Color'],['clr','顏色','Color'],['currency','幣別','Currency'],['status','狀態','Status'],['result','驗收結果','Result'],['location','庫位','Location']];
+const ERP_MF_PAGES=new Set(['purchase','pprice','receiving','materials','issues','stockmove','fabric','accessories','orders','prodorders','bom','shipping','fgstock','finished-goods']);
+const ERP_MF_FIELDS=[['supplier','廠商','Supplier'],['supplier_id','廠商','Supplier'],['cust','客戶','Customer'],['style','款式','Style'],['po_no','客戶 PO','Customer PO'],['purchase_no','採購單','Purchase PO'],['my_no','製單','Production order'],['team','組別','Team'],['line','線別','Line'],['type','類別','Category'],['material_no','料號','Item code'],['material','料品','Material'],['name','料品','Material'],['item','料品','Item'],['color','顏色','Color'],['clr','顏色','Color'],['currency','幣別','Currency'],['status','狀態','Status'],['result','驗收結果','Result'],['location','庫位','Location'],['order_year','訂單年份','Order year'],['od_no','訂單號','Order no'],['size','尺寸','Size']];
 function erpMfState(k){const st=S(k);return st.mf||(st.mf={period:[],fields:{}})}
 function erpMfActive(k){if(!ERP_MF_PAGES.has(k)||!CFG[k])return false;const f=erpMfState(k);return !!(f.period.length||Object.values(f.fields).some(v=>v.length))}
 function erpMfDate(k,r){const cfg=CFG[k];return cfg.date?String(r[cfg.date]||''):cfg.yearF?String(r[cfg.yearF]||''):''}
@@ -1897,7 +1897,7 @@ function erpMfPeriodRows(k,rows){const cfg=CFG[k],st=S(k),f=erpMfState(k),R=rang
 function erpMfRows(k){const st=S(k),cfg=CFG[k],f=erpMfState(k);return erpMfPeriodRows(k,erpMfRaw(k)).filter(r=>Object.entries(f.fields).every(([id,v])=>!v.length||v.includes(String(r[id]??'')))&&(!st.cust||r.cust===st.cust)&&(!st.q||cfg.cols.some(c=>String(r[c.f]??'').toLowerCase().includes(st.q.toLowerCase()))))}
 function erpMfOptions(k){const cfg=CFG[k],st=S(k),f=erpMfState(k),raw=erpMfRaw(k),scope=erpMfPeriodRows(k,raw);const uniq=a=>[...new Set(a.filter(v=>v!=null&&String(v).trim()!=='').map(String))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));const select=(id,l,vals,chosen)=>'<label style="display:grid;gap:3px;min-width:0"><span class="small muted">'+esc(l)+'</span><select class="inp" multiple data-vrt-multi data-vrt-key="erp-'+k+'-'+id+'" onchange="erpMfSet(\''+k+'\',\''+id+'\',this)"><option value="">'+esc(t('ALL'))+'</option>'+uniq([...vals,...chosen]).map(v=>'<option value="'+esc(v)+'" '+(chosen.includes(v)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';let out='';
 if(!cfg.snap&&(cfg.yearF||cfg.date)&&!['C','ALL'].includes(st.pt))out+=select('period',tt('期間（多選）','Periods'),raw.map(r=>erpMfKey(k,r)),f.period);
-for(const [id,z,e] of ERP_MF_FIELDS){const vals=scope.map(r=>r[id]),chosen=f.fields[id]||[];if(!vals.some(v=>v!=null&&String(v).trim()!=='')&&!chosen.length)continue;out+=select(id,tt(z,e),vals,chosen)}
+for(const [id,z,e] of ERP_MF_FIELDS){const vals=scope.map(r=>r[id]),chosen=f.fields[id]||[];if(!vals.some(v=>v!=null&&String(v).trim()!=='')&&!chosen.length&&!(k==='fgstock'&&['cust','style','my_no','order_year','clr','size','od_no'].includes(id))&&!(k==='finished-goods'&&['cust','style','my_no','po_no','clr'].includes(id)))continue;out+=select(id,tt(z,e),vals,chosen)}
 if(!out)return '';return '<div class="erp-mf" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:7px;margin:8px 0 12px;padding:9px;border:1px solid var(--line-2);border-radius:10px">'+out+'<button class="btn sm" onclick="erpMfReset(\''+k+'\')">'+tt('清除多選','Clear filters')+'</button><div class="small muted" style="grid-column:1/-1">'+tt('同欄任一符合、不同欄同時符合；未填欄位不補造。','OR within each field, AND across fields.')+'</div></div>'}
 function erpMfSet(k,id,el){const f=erpMfState(k),v=[...el.selectedOptions].map(o=>o.value).filter(Boolean);if(id==='period')f.period=v;else f.fields[id]=v;S(k).page=0;rerender()}
 function erpMfReset(k){S(k).mf={period:[],fields:{}};S(k).cust='';S(k).page=0;rerender()}
@@ -2256,15 +2256,15 @@ const srcNote=m=>({orders:'W_COD690',fg:'W_CST580',bom:'W_COD550',ship:'W_CBL300
 function renderFGReal(){
  const k='finished-goods', st=S(k); const all=live(DB.fg);
  if(!all.length)return pageHead(k)+navFor(k)+needHTML(k);
- let rows=all.filter(g=>inR(g.fg_date,rangeOf(st)));
+ let rows=erpMfRows(k);
  if(st.cust)rows=rows.filter(r=>r.cust===st.cust);
  if(st.q){const q=st.q.toLowerCase();rows=rows.filter(r=>[r.my_no,r.po_no,r.style,r.style_name,r.clr,r.cust].some(v=>String(v||'').toLowerCase().includes(q)))}
- const hasA=all.some(g=>g.acc_qty!=null), hasP=all.some(g=>g.prod_qty!=null);
+ const hasA=rows.some(g=>g.acc_qty!=null), hasP=rows.some(g=>g.prod_qty!=null);
  let h=pageHead(k,`<button class="btn sm pri" onclick="go('smart-import')">🧠 ${esc(t('smart-import'))}</button><button class="btn sm" onclick="exportFG()">${esc(t('export'))}</button>`)+pnav(k,{all:true,views:true});
  h+=`<div class="tri"><div><div class="small muted">${srcBadge('LEGACY_ERP')} ERP · W_CST580</div><div class="v">${fmt(sum(rows,'erp_qty'))}</div><span class="small muted">${fmt(rows.length)} ${tt('筆','records')} · ${fmt(uniq(rows,x=>x.my_no))} ${tt('個自編單號','self keys')}</span></div>
   <div><div class="small muted">${srcBadge('ACCOUNT_FLOW')} ACC smart_fg</div><div class="v">${hasA?fmt(sum(rows.filter(g=>g.acc_qty!=null),'acc_qty')):'—'}</div><span class="small muted">${hasA?'':tt('未匯入','not imported')}</span></div>
   <div><div class="small muted">${srcBadge('VRT_PROD')} PROD FG</div><div class="v">${hasP?fmt(sum(rows.filter(g=>g.prod_qty!=null),'prod_qty')):'—'}</div><span class="small muted">${hasP?'':tt('未匯入','not imported')}</span></div></div>`;
- h+=`<div class="toolbar"><select class="inp" style="width:auto" id="cf_fg" onchange="S('${k}').cust=this.value;S('${k}').page=0;rerender()"><option value="">${esc(t('customer'))}: ${esc(t('ALL'))}</option>${custList(all).map(c=>`<option ${st.cust===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+ h+=`<div class="toolbar">
   <input class="inp grow" id="q_fg" placeholder="${esc(t('filter'))}" value="${esc(st.q)}" oninput="S('${k}').q=this.value;S('${k}').page=0;debounceRender('q_fg')"></div>`;
  if(!rows.length)return h+`<div class="note">${esc(t('no_data'))} ${tt('（目前匯入的成品入庫日期：','(imported FG dates: ')}${esc(all.map(g=>g.fg_date).sort()[0])} ～ ${esc(all.map(g=>g.fg_date).sort().pop())}）</div>`;
  const per=50, pages=Math.ceil(rows.length/per); if(st.page>=pages)st.page=0; const sl=rows.slice().sort((a,b)=>a.fg_date<b.fg_date?1:-1).slice(st.page*per,st.page*per+per);
@@ -2294,7 +2294,7 @@ function renderFG(){
   return `<tr class="click" onclick="openOrder('${(DB.orders.find(o=>o.od_no===g.od_no)||{}).id}')"><td class="lead mono" data-l="${esc(t('od_no'))}">${esc(g.od_no)}</td><td class="mono" data-l="${esc(t('my_no'))}">${esc(g.my_no)}</td><td class="mono" data-l="${esc(t('po_no'))}">${esc(g.po_no)}</td><td class="mono" data-l="${esc(t('style'))}">${esc(g.style)}</td><td data-l="${esc(t('color'))}">${esc(g.clr)}</td><td data-l="${esc(t('date'))}">${esc(g.fg_date)}</td><td class="r" data-l="ERP">${fmt(g.erp_qty)}</td><td class="r" data-l="ACC">${g.acc_qty==null?'—':fmt(g.acc_qty)}</td><td class="r" data-l="PROD">${fmt(g.prod_qty)}</td><td class="r" data-l="ACC−ERP">${da==null?'—':d(da)}</td><td class="r" data-l="PROD−ERP">${d(dp)}</td><td data-l="${esc(t('status'))}">${stt}</td></tr>`}).join('')}</tbody></table></div>`:`<div class="note">${esc(t('no_data'))}</div>`;
  return h;
 }
-function exportFG(){const rows=live(DB.fg);showCSV('finished_goods.csv',[['fg_date','cust','my_no','style','style_name','po_no','color','erp_qty','acc_qty','prod_qty','sizes','source_file']].concat(rows.map(g=>[g.fg_date,g.cust||'',g.my_no,g.style||'',g.style_name||'',g.po_no,g.clr,g.erp_qty,g.acc_qty??'',g.prod_qty??'',g.sizes||'',g.source_file||''])))}
+function exportFG(){const rows=erpMfRows('finished-goods');showCSV('finished_goods.csv',[['fg_date','cust','my_no','style','style_name','po_no','color','erp_qty','acc_qty','prod_qty','sizes','source_file']].concat(rows.map(g=>[g.fg_date,g.cust||'',g.my_no,g.style||'',g.style_name||'',g.po_no,g.clr,g.erp_qty,g.acc_qty??'',g.prod_qty??'',g.sizes||'',g.source_file||''])))}
 
 /* ================= Factory cost ================= */
 const FC_CATS=[['payroll','Payroll','薪資'],['ot','OT','加班'],['electricity','Electricity','電費'],['water','Water','水費'],['repair','Repair','維修'],['spare','Spare parts','零件'],['consumables','Consumables','耗材'],['depreciation','Depreciation','折舊'],['other','Other expense','其他費用']];
@@ -2727,7 +2727,7 @@ const RENDER={minutes:()=>window.renderMinutes?window.renderMinutes():'',product
 function rerender(){
  COSTC.clear(); HOL=null;
  const st=S(CUR); if(st.pt==='ALL'&&st.view!=='detail')st.view='detail';
- const f=erpMfActive(CUR)?()=>erpMfReport(CUR):(PM[CUR]&&st.view&&st.view!=='detail')?()=>renderPeriodView(CUR):(RENDER[CUR]||(CFG[CUR]?()=>renderGeneric(CUR):renderDashboard));
+ const f=erpMfActive(CUR)?()=>CUR==='finished-goods'?renderFGReal():erpMfReport(CUR):(PM[CUR]&&st.view&&st.view!=='detail')?()=>renderPeriodView(CUR):(RENDER[CUR]||(CFG[CUR]?()=>renderGeneric(CUR):renderDashboard));
  let html; try{html=f()}catch(err){console.error(err);html=pageHead(CUR)+`<div class="note crit">${tt('此頁顯示發生錯誤，已記錄。請按「本期」或換一個期間再試。','This page failed to render. Press Current or pick another period.')}<br><span class="mono small">${esc(err.message)}</span></div>`}
  if(CUR!=='dashboard')html+=backBar();
  $('#page').innerHTML=html; renderNav(); applyStatic(); bindPage();
@@ -3016,6 +3016,7 @@ CFG.shipping.cols=[COL('bl_no','bl_no',{lead:1,mono:1}),COL('ship_date','ship_da
 CFG.pprice={data:()=>DB.price,date:'purchase_date',title:'purchase_no',cols:[COL('purchase_no','purchase_no',{lead:1,mono:1}),COL('seq','序',{tp:'num'}),COL('purchase_date','date',{tp:'date'}),COL('supplier','supplier'),COL('material_no','material_no',{mono:1}),COL('material','material',{wrap:1}),COL('color','color'),COL('color_en','color_name'),COL('size','size'),COL('qty','qty',{tp:'num'}),COL('unit','unit'),COL('price','price',{tp:'money3'}),COL('unit_price','每個單價',{tp:'money3'}),COL('currency','currency'),COL('eta','eta',{tp:'date'}),COL('my_no','my_no',{mono:1}),COL('source_system','source',{tp:'src'})]};
 CFG.stockmove={data:()=>DB.stockmove,date:null,yearF:'year',title:'name',cols:[COL('year','年'),COL('type','type',{tp:'bt'}),COL('material_no','material_no',{lead:1,mono:1}),COL('name','material',{wrap:1}),COL('color','color'),COL('color_name','color_name'),COL('size','size'),COL('width','width'),COL('unit','unit'),
  COL('open','上月結存',{tp:'n2'}),COL('in_qty','入庫',{tp:'n2'}),COL('out_qty','出庫',{tp:'n2'}),COL('adj','調整',{tp:'n2'}),COL('close','結存',{tp:'n2'}),COL('source_system','source',{tp:'src'})]};
+CFG['finished-goods']={data:()=>DB.fg,date:'fg_date',title:'my_no',cust:true,cols:[COL('fg_date','date',{lead:1,tp:'date'}),COL('cust','customer'),COL('my_no','my_no'),COL('style','style'),COL('style_name','style'),COL('po_no','po_no'),COL('clr','color'),COL('erp_qty','ERP',{tp:'num'}),COL('acc_qty','ACC',{tp:'num'}),COL('prod_qty','PROD',{tp:'num'}),COL('sizes','size')]};
 CFG.fgstock={data:()=>DB.fgstock,title:'my_no',nodate:1,snap:1,cust:true,cols:[COL('cust','customer',{lead:1}),COL('my_no','my_no',{mono:1}),COL('od_no','od_no',{mono:1}),COL('order_year','訂單年'),COL('style','style',{mono:1}),COL('clr','color'),COL('clr_name','color_name'),COL('size','size'),COL('qty','庫存量',{tp:'num'}),COL('source_system','source',{tp:'src'})]};
 CFG.labor={data:()=>DB.labor,date:'month_date',title:'dept',cols:[COL('month_date','月份（填該月 1 日）',{tp:'date'}),COL('dept','部門／線別'),COL('headcount','人數',{tp:'num'}),COL('work_hours','正常工時',{tp:'num'}),COL('ot_hours','加班工時',{tp:'num'}),COL('dl_cost','直接人工 USD',{tp:'money'}),COL('idl_cost','間接人工 USD',{tp:'money'}),COL('src_note','來源'),COL('source_system','source',{tp:'src'})]};
 DS.labor={l:['人工彙總','Labour summary'],keys:[['month_date','dept']],kw:['headcount','人數','工時','work hours','dl','直接人工','間接人工','idl','部門','line'],fn:['labor','labour','人工'],store:'labor',key:['month_date','dept']};
