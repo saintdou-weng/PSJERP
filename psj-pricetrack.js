@@ -9,7 +9,7 @@
  Object.assign(T,{pricetrack:['主輔料價格追蹤','Material price tracking','តាមដានតម្លៃសម្ភារៈ'],
   sub_pricetrack:['W_CPU795 每次採購單價：每個料號本期均價對上一次、去年同期，看漲多少、多付多少、用在哪些客戶款式；可加漲價通知試算一年影響。點料號看歷史。','Purchase price per item vs last purchase and same period last year; extra cost; customers affected; price-notice simulation.']});
  try{ if(!LS.get('psjerp_nav6_'+K)){const s=S(K);s.pt='Y';s.anchor=ymd(TODAY)} }catch(e){}
- const PT={type:'',sup:'',q:'',only:'',sort:'extra',notice:null};
+ const PT={type:'',sup:'',q:'',only:'',sort:'extra',notice:null,multi:{},gran:''};
  window.PT_=PT;
  const FAB=/^(Y|YD|YDS|YARD|M|MT|MTR|METER|KG|KGS|LB|LBS)$/i, FABN=/布|FABRIC|TWILL|POPLIN|JERSEY|CANVAS|DRILL|OXFORD|LINING|FUSING|INTERLINING|KNIT|DENIM/i;
  const typeOf=r=>(FAB.test(String(r.unit||'').trim())||FABN.test(r.material||''))?'main':'trim';
@@ -34,12 +34,21 @@
   const out=[...M.values()]; out.forEach(it=>{ it.rows.sort((a,b)=>d10(a.purchase_date).localeCompare(d10(b.purchase_date))); const ps=it.rows.map(up); it.min=Math.min(...ps); it.max=Math.max(...ps); it.first=d10(it.rows[0].purchase_date); it.last=d10(it.rows[it.rows.length-1].purchase_date) });
   GC.set('ptitems',out); return out }
 
- function calc(R){ const ck='ptcalc|'+(R.all?'all':ymd(R.from)+'|'+ymd(R.to)); if(GC.has(ck))return GC.get(ck);
+ function ptKey(r,p){const d=d10(r.purchase_date);if(p==='Y')return d.slice(0,4);if(p==='D')return d;if(p==='W'){const x=parseD(d);return x?ymd(addD(x,-((x.getDay()+6)%7))):''}if(p==='Q')return d.slice(0,4)+'-Q'+Math.ceil(+d.slice(5,7)/3);return d.slice(0,7)}
+ function ptMulti(){const p=S(K).pt;if(PT.gran!==p){PT.gran=p;delete PT.multi.period}return PT.multi}
+ const ptFields=[['supplier','廠商','Supplier'],['material_no','料號','Item code'],['currency','幣別','Currency'],['type','類別','Category'],['customer','客戶','Customer'],['style','款式','Style'],['purchase_no','採購單','Purchase PO']];
+ function ptVal(r,k){return k==='type'?typeOf(r):k==='customer'?(custOf(r)||[])[0]:k==='style'?(custOf(r)||[])[1]:r[k]}
+ function ptRowOK(r){return Object.entries(ptMulti()).every(([k,v])=>k==='period'||!v.length||v.includes(String(ptVal(r,k)||'')))}
+ function ptMultiHTML(R){const f=ptMulti(),p=S(K).pt,raw=live(DB.price||[]),scope=raw.filter(r=>f.period?.length?f.period.includes(ptKey(r,p)):R.all||inR(r.purchase_date,R));const sel=(k,l,values)=>{const chosen=f[k]||[],vals=[...new Set([...values,...chosen].filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));if(!vals.length)return '';return '<label style="display:grid;min-width:0;gap:3px"><span class="small muted">'+esc(l)+'</span><select multiple data-vrt-multi data-vrt-key="pt-'+k+'" class="inp" onchange="ptMultiSet(\''+k+'\',this)"><option value="">'+L('全部','All')+'</option>'+vals.map(v=>'<option value="'+esc(v)+'" '+(chosen.includes(v)?'selected':'')+'>'+esc(k==='type'?(v==='main'?L('主料','Fabric'):L('輔料','Trims')):v)+'</option>').join('')+'</select></label>'};return '<div class="panel" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:6px;margin:8px 0">'+(!['ALL','C'].includes(p)?sel('period',L('期間（多選）','Periods'),raw.map(r=>ptKey(r,p))):'')+ptFields.map(([k,z,e])=>sel(k,L(z,e),scope.map(r=>ptVal(r,k)))).join('')+'<button class="btn sm" onclick="ptMultiClear()">'+L('清除篩選','Clear filters')+'</button></div>'}
+ window.ptMultiSet=(k,e)=>{ptMulti()[k]=[...e.selectedOptions].map(o=>o.value).filter(Boolean);rerender()};
+ window.ptMultiClear=()=>{PT.multi={};PT.type='';PT.sup='';PT.only='';PT.q='';rerender()};
+ function calc(R){ const mf=ptMulti(),periods=mf.period||[],mode=S(K).pt,ck='ptcalc|'+(R.all?'all':ymd(R.from)+'|'+ymd(R.to))+'|'+mode+'|'+JSON.stringify(mf); if(GC.has(ck))return GC.get(ck);
   const Ry=R.all?null:{from:new Date(R.from.getFullYear()-1,R.from.getMonth(),R.from.getDate()),to:new Date(R.to.getFullYear()-1,R.to.getMonth(),R.to.getDate())};
-  const res=[]; items().forEach(it=>{ let ins, before;
-   if(R.all){ const lastD=it.last; ins=it.rows.filter(r=>d10(r.purchase_date)===lastD); const pr=it.rows.filter(r=>d10(r.purchase_date)<lastD); const pd=pr.length?d10(pr[pr.length-1].purchase_date):null; before=pd?pr.filter(r=>d10(r.purchase_date)===pd):[] }
-   else { ins=it.rows.filter(r=>inR(r.purchase_date,R)); if(!ins.length)return; const fd=ymd(R.from); const pr=it.rows.filter(r=>d10(r.purchase_date)<fd); const pd=pr.length?d10(pr[pr.length-1].purchase_date):null; before=pd?pr.filter(r=>d10(r.purchase_date)===pd):[] }
-   const cur=wav(ins), prev=before.length?wav(before):null, yoy=Ry?wav(it.rows.filter(r=>inR(r.purchase_date,Ry))):null;
+  const res=[]; items().forEach(it=>{ let ins,before;const scoped=it.rows.filter(ptRowOK);if(!scoped.length)return;
+   if(periods.length){ins=scoped.filter(r=>periods.includes(ptKey(r,mode)));if(!ins.length)return;const fd=d10(ins[0].purchase_date),pr=scoped.filter(r=>d10(r.purchase_date)<fd),pd=pr.length?d10(pr[pr.length-1].purchase_date):null;before=pd?pr.filter(r=>d10(r.purchase_date)===pd):[];}
+   else if(R.all){ const lastD=d10(scoped[scoped.length-1].purchase_date); ins=scoped.filter(r=>d10(r.purchase_date)===lastD); const pr=scoped.filter(r=>d10(r.purchase_date)<lastD); const pd=pr.length?d10(pr[pr.length-1].purchase_date):null; before=pd?pr.filter(r=>d10(r.purchase_date)===pd):[] }
+   else { ins=scoped.filter(r=>inR(r.purchase_date,R)); if(!ins.length)return; const fd=ymd(R.from); const pr=scoped.filter(r=>d10(r.purchase_date)<fd); const pd=pr.length?d10(pr[pr.length-1].purchase_date):null; before=pd?pr.filter(r=>d10(r.purchase_date)===pd):[] }
+   const cur=wav(ins), prev=before.length?wav(before):null, yoy=Ry&&!periods.length?wav(scoped.filter(r=>inR(r.purchase_date,Ry))):null;
    const qty=sum(ins,qn), amt=sum(ins,r=>qn(r)*up(r));
    const cus=new Set(); ins.forEach(r=>{const c=custOf(r);if(c&&c[0])cus.add(c[0])});
    res.push({it,ins,cur,prev,prevD:before.length?d10(before[0].purchase_date):'',yoy,chg:pct(cur,prev),chgY:pct(cur,yoy),qty,amt,extra:(prev!=null&&cur!=null)?(cur-prev)*qty:null,sups:[...new Set(ins.map(r=>r.supplier).filter(Boolean))],cus:[...cus]}) });
@@ -71,7 +80,7 @@
   let h=pageHead(K,`<button class="btn sm" onclick="ptExport()">⬇ ${L('匯出 Excel','Export')}</button>`);
   h+=pnav(K,{all:true});
   if(!(DB.price||[]).length)return h+`<div class="note">${L('還沒有採購單價資料（W_CPU795）。請到「收件匣・匯入」匯入 W_CPU795 採購單價報表。','No purchase-price data (W_CPU795) yet.')}</div>`;
-  const all=calc(R), rows=filt(all);
+  h+=ptMultiHTML(R);if(ptMulti().period?.length)h+='<p class="small muted">'+L('多期間以首次符合採購日前的最後一次交易為對照；去年同期暫不計。','Multi-period comparison uses last purchase before first matching purchase; YoY unavailable.')+'</p>';const all=calc(R), rows=filt(all);
   const cat=t=>{const rs=all.filter(x=>x.it.type===t);return {n:rs.length,amt:sum(rs,'amt'),up:rs.filter(x=>(x.chg||0)>0.05).length,dn:rs.filter(x=>(x.chg||0)<-0.05).length,ex:sum(rs,x=>x.extra||0)}};
   const card=(t,ic,l)=>{const c=cat(t);return `<div class="kpi ${PT.type===t?'on':''}" style="cursor:pointer;${PT.type===t?'outline:2px solid var(--accent,#c9a227)':''}" onclick="ptSet('type','${PT.type===t?'':t}')"><div class="l">${ic} ${l}</div><div class="v num">${fmt(c.n)}<small> ${L('項','items')}</small></div><div class="d">${L('採購額','Spend')} ${money(c.amt,0)} · ▲${c.up} ▼${c.dn}<br>${L('比上次多付','Extra vs last')} <b>${money(c.ex,0)}</b></div></div>`};
   h+=`<div class="kpis">${card('main','🧶',L('主料（布）','Fabric'))}${card('trim','🧷',L('輔料','Trims'))}${kpi(L('漲價項目','Items up'),fmt(rows.filter(x=>(x.chg||0)>0.05).length),'',L('降價 ','Down ')+fmt(rows.filter(x=>(x.chg||0)<-0.05).length))}${kpi(L('本期比上次多付','Extra paid vs last price'),money(sum(rows,x=>x.extra||0),0),'',L('＝(本期均價−上次單價)×本期數量','(avg − last) × qty'))}</div>`;
