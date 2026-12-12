@@ -1552,15 +1552,15 @@ function pnav(k,o={}){
  if(views&&st.view==='compare'){const C=cmpRange(st);
   h+=`<div class="pn-row pn-cmp"><span class="small muted">${tt('對照','Compare with')}</span><div class="seg">${[['prev',tt('上一期','Previous')],['yoy',tt('去年同期','Same period last year')],['custom',tt('自選','Custom')]].map(([v,l])=>`<button class="${st.cmp===v?'on':''}" onclick="navCmp('${k}','${v}')">${l}</button>`).join('')}</div>
   ${st.cmp==='custom'?`<div class="pn-sel">${selectorsHTML(k,st.pt,st.cmpAnchor||ymd(C.from),st,true)}</div>`:''}<span class="pn-label"><b>${esc(periodLabel(st.pt,C))}</b></span></div>`}
- return h+`</div>`;
+ return h+`</div>`+(ERP_MF_PAGES.has(k)&&CFG[k]?erpMfOptions(k):'');
 }
 function navDone(k){S(k).page=0;saveNav(k);rerender()}
-function navPt(k,p){const st=S(k);if(p==='C'&&st.pt!=='C'&&st.pt!=='ALL'){const R=rangeOf(st);st.from=ymd(R.from);st.to=ymd(R.to>TODAY?TODAY:R.to)}st.pt=p;st.cmpAnchor=null;if(!isDemo()&&!['C','ALL'].includes(p)){const a=latestERPAnchor(k,p);if(a)st.anchor=a;}
+function navPt(k,p){const st=S(k);if(st.mf)st.mf.period=[];if(p==='C'&&st.pt!=='C'&&st.pt!=='ALL'){const R=rangeOf(st);st.from=ymd(R.from);st.to=ymd(R.to>TODAY?TODAY:R.to)}st.pt=p;st.cmpAnchor=null;if(!isDemo()&&!['C','ALL'].includes(p)){const a=latestERPAnchor(k,p);if(a)st.anchor=a;}
  if(p==='M'||p==='Y'){if(st.view==='trend'||st.view==='detail')st.view='list'}else if(p==='ALL'){st.view=st.view==='compare'?'list':st.view}else if(st.view==='list')st.view='detail';navDone(k)}
-function navSet(k,v){if(!v)return;S(k).anchor=v;navDone(k)}
+function navSet(k,v){if(!v)return;if(S(k).mf)S(k).mf.period=[];S(k).anchor=v;navDone(k)}
 function navSetC(k,v){if(!v)return;S(k).cmpAnchor=v;navDone(k)}
-function navShift(k,n){const st=S(k);if(st.pt==='C'){const R=rangeOf(st);const span=Math.round((R.to-R.from)/864e5)+1;st.from=ymd(addD(R.from,n*span));st.to=ymd(addD(R.to,n*span))}else st.anchor=ymd(shiftDate(st.pt,parseD(st.anchor)||TODAY,n));navDone(k)}
-function navToday(k){const st=S(k);st.anchor=(!isDemo()&&latestERPAnchor(k,st.pt))||ymd(TODAY);if(st.pt==='C'){st.from=ymd(new Date(TODAY.getFullYear(),TODAY.getMonth(),1));st.to=ymd(TODAY)}navDone(k)}
+function navShift(k,n){const st=S(k);if(st.mf)st.mf.period=[];if(st.pt==='C'){const R=rangeOf(st);const span=Math.round((R.to-R.from)/864e5)+1;st.from=ymd(addD(R.from,n*span));st.to=ymd(addD(R.to,n*span))}else st.anchor=ymd(shiftDate(st.pt,parseD(st.anchor)||TODAY,n));navDone(k)}
+function navToday(k){const st=S(k);if(st.mf)st.mf.period=[];st.anchor=(!isDemo()&&latestERPAnchor(k,st.pt))||ymd(TODAY);if(st.pt==='C'){st.from=ymd(new Date(TODAY.getFullYear(),TODAY.getMonth(),1));st.to=ymd(TODAY)}navDone(k)}
 function navView(k,v){S(k).view=v;navDone(k)}
 function navCmp(k,v){const st=S(k);st.cmp=v;if(v==='custom'&&!st.cmpAnchor)st.cmpAnchor=ymd(cmpRange({...st,cmp:'prev'}).from);navDone(k)}
 function drill(k,pt,anchor){const st=S(k);st.pt=pt;st.anchor=anchor;st.view='detail';navDone(k)}
@@ -1885,7 +1885,28 @@ function cell(r,c){
  }
 }
 const isNumCol=c=>['num','n1','n2','n3','money','money3','pct','smv'].includes(c.tp);
+/* Read-only multi-dimensional ERP report scope */
+const ERP_MF_PAGES=new Set(['purchase','pprice','receiving','materials','issues','stockmove','fabric','accessories','orders','prodorders','bom','shipping','fgstock']);
+const ERP_MF_FIELDS=[['supplier','廠商','Supplier'],['supplier_id','廠商','Supplier'],['cust','客戶','Customer'],['style','款式','Style'],['po_no','客戶 PO','Customer PO'],['purchase_no','採購單','Purchase PO'],['my_no','製單','Production order'],['team','組別','Team'],['line','線別','Line'],['type','類別','Category'],['material_no','料號','Item code'],['material','料品','Material'],['name','料品','Material'],['item','料品','Item'],['color','顏色','Color'],['clr','顏色','Color'],['currency','幣別','Currency'],['status','狀態','Status'],['result','驗收結果','Result'],['location','庫位','Location']];
+function erpMfState(k){const st=S(k);return st.mf||(st.mf={period:[],fields:{}})}
+function erpMfActive(k){if(!ERP_MF_PAGES.has(k)||!CFG[k])return false;const f=erpMfState(k);return !!(f.period.length||Object.values(f.fields).some(v=>v.length))}
+function erpMfDate(k,r){const cfg=CFG[k];return cfg.date?String(r[cfg.date]||''):cfg.yearF?String(r[cfg.yearF]||''):''}
+function erpMfKey(k,r){const cfg=CFG[k],d=erpMfDate(k,r),pt=cfg.yearF?'Y':S(k).pt;if(!d)return '';if(pt==='Y')return d.slice(0,4);if(!/^\d{4}-\d{2}-\d{2}/.test(d))return '';if(pt==='D')return d.slice(0,10);if(pt==='W'){const x=parseD(d.slice(0,10));return x?ymd(addD(x,-((x.getDay()+6)%7))):''}if(pt==='Q')return d.slice(0,4)+'-Q'+Math.ceil(+d.slice(5,7)/3);return d.slice(0,7)}
+function erpMfRaw(k){const cfg=CFG[k];return cfg.snap?snapRows(k,asOfDate(rangeOf(S(k)))).rows:baseRows(k)}
+function erpMfPeriodRows(k,rows){const cfg=CFG[k],st=S(k),f=erpMfState(k),R=rangeOf(st);if(f.period.length)return rows.filter(r=>f.period.includes(erpMfKey(k,r)));if(cfg.snap)return rows;if(cfg.yearF&&!R.all)return rows.filter(r=>+r[cfg.yearF]>=R.from.getFullYear()&&+r[cfg.yearF]<=R.to.getFullYear());if(cfg.date&&!R.all)return rows.filter(r=>inR(erpMfDate(k,r),R));return rows}
+function erpMfRows(k){const st=S(k),cfg=CFG[k],f=erpMfState(k);return erpMfPeriodRows(k,erpMfRaw(k)).filter(r=>Object.entries(f.fields).every(([id,v])=>!v.length||v.includes(String(r[id]??'')))&&(!st.cust||r.cust===st.cust)&&(!st.q||cfg.cols.some(c=>String(r[c.f]??'').toLowerCase().includes(st.q.toLowerCase()))))}
+function erpMfOptions(k){const cfg=CFG[k],st=S(k),f=erpMfState(k),raw=erpMfRaw(k),scope=erpMfPeriodRows(k,raw);const uniq=a=>[...new Set(a.filter(v=>v!=null&&String(v).trim()!=='').map(String))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));const select=(id,l,vals,chosen)=>'<label style="display:grid;gap:3px;min-width:0"><span class="small muted">'+esc(l)+'</span><select class="inp" multiple data-vrt-multi data-vrt-key="erp-'+k+'-'+id+'" onchange="erpMfSet(\''+k+'\',\''+id+'\',this)"><option value="">'+esc(t('ALL'))+'</option>'+uniq([...vals,...chosen]).map(v=>'<option value="'+esc(v)+'" '+(chosen.includes(v)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';let out='';
+if(!cfg.snap&&(cfg.yearF||cfg.date)&&!['C','ALL'].includes(st.pt))out+=select('period',tt('期間（多選）','Periods'),raw.map(r=>erpMfKey(k,r)),f.period);
+for(const [id,z,e] of ERP_MF_FIELDS){const vals=scope.map(r=>r[id]),chosen=f.fields[id]||[];if(!vals.some(v=>v!=null&&String(v).trim()!=='')&&!chosen.length)continue;out+=select(id,tt(z,e),vals,chosen)}
+if(!out)return '';return '<div class="erp-mf" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:7px;margin:8px 0 12px;padding:9px;border:1px solid var(--line-2);border-radius:10px">'+out+'<button class="btn sm" onclick="erpMfReset(\''+k+'\')">'+tt('清除多選','Clear filters')+'</button><div class="small muted" style="grid-column:1/-1">'+tt('同欄任一符合、不同欄同時符合；未填欄位不補造。','OR within each field, AND across fields.')+'</div></div>'}
+function erpMfSet(k,id,el){const f=erpMfState(k),v=[...el.selectedOptions].map(o=>o.value).filter(Boolean);if(id==='period')f.period=v;else f.fields[id]=v;S(k).page=0;rerender()}
+function erpMfReset(k){S(k).mf={period:[],fields:{}};S(k).cust='';S(k).page=0;rerender()}
+function erpMfReport(k){const cfg=CFG[k],st=S(k),f=erpMfState(k),rows=erpMfRows(k),p=f.period.length?f.period.join('、'):periodLabel(st.pt,rangeOf(st));let h=pageHead(k,stdActs(k))+navFor(k)+'<p class="note info small">'+esc(p)+' · '+fmt(rows.length)+' '+tt('筆符合；統計與明細使用同一批資料。',' matching rows; cards and details share the same records.')+'</p>';
+if(rows.length){h+='<div class="kpis">'+kpisFor6(k,rows)+'</div>';const d=st.dim&&st.dim!=='period'?st.dim:cfg.date||cfg.yearF?'period':null;if(d){const groups=new Map();for(const r of rows){const v=d==='period'?(erpMfKey(k,r)||tt('未填','Missing')):String(r[d]||tt('未填','Missing'));groups.set(v,(groups.get(v)||0)+1)}const a=[...groups].sort((a,b)=>d==='period'?b[0].localeCompare(a[0]):b[1]-a[1]);h+='<div class="panel mt"><h2>'+tt('篩選結果 · 筆數分布','Filtered record count')+'</h2>'+barChart(a.slice(0,24).map(x=>x[1]),a.slice(0,24).map(x=>x[0]),tt('筆數','Records'),{full:1})+'</div>'}}
+h+='<div class="toolbar"><input class="inp grow" id="q_'+k+'" placeholder="'+esc(t('filter'))+'" value="'+esc(st.q||'')+'" oninput="S(\''+k+'\').q=this.value;S(\''+k+'\').page=0;debounceRender(\'q_'+k+'\')"><button class="btn sm" onclick="exportCSV(\''+k+'\')">'+tt('匯出篩選明細','Export filtered rows')+'</button></div>'+tableHTML(k,rows);return h;}
+
 function filterRows(k){
+ if(erpMfActive(k))return erpMfRows(k);
  const cfg=CFG[k],st=S(k); let rows=cfg.snap?snapRows(k,asOfDate(rangeOf(st))).rows:baseRows(k);
  if(cfg.yearF){const R=rangeOf(st);if(!R.all)rows=rows.filter(r=>{const y=+r[cfg.yearF];return y&&y>=R.from.getFullYear()&&y<=R.to.getFullYear()})}
  if(cfg.date){const R=rangeOf(st);rows=rows.filter(r=>inR(r[cfg.date]||(k==='bom'?(DB.orders.find(o=>o.od_no===r.od_no)||{}).order_date:''),R))}
@@ -2705,7 +2726,7 @@ const RENDER={minutes:()=>window.renderMinutes?window.renderMinutes():'',product
 function rerender(){
  COSTC.clear(); HOL=null;
  const st=S(CUR); if(st.pt==='ALL'&&st.view!=='detail')st.view='detail';
- const f=(PM[CUR]&&st.view&&st.view!=='detail')?()=>renderPeriodView(CUR):(RENDER[CUR]||(CFG[CUR]?()=>renderGeneric(CUR):renderDashboard));
+ const f=erpMfActive(CUR)?()=>erpMfReport(CUR):(PM[CUR]&&st.view&&st.view!=='detail')?()=>renderPeriodView(CUR):(RENDER[CUR]||(CFG[CUR]?()=>renderGeneric(CUR):renderDashboard));
  let html; try{html=f()}catch(err){console.error(err);html=pageHead(CUR)+`<div class="note crit">${tt('此頁顯示發生錯誤，已記錄。請按「本期」或換一個期間再試。','This page failed to render. Press Current or pick another period.')}<br><span class="mono small">${esc(err.message)}</span></div>`}
  if(CUR!=='dashboard')html+=backBar();
  $('#page').innerHTML=html; renderNav(); applyStatic(); bindPage();
@@ -7136,4 +7157,4 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 <script src="cosmic-nav-v1.js?v=20261210.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-liquid-nav.js?v=20261210.24" defer></script>
 <script src="psj-accounting-lists-v1.js?v=20261207.2"></script>
-</body></html>
+<script src="../ac-ga-exp/shared/vrt-multi-filter.js?v=20261212.anchor2"></script><script>window.VRTMulti&&VRTMulti.auto()</script></body></html>
