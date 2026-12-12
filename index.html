@@ -387,7 +387,7 @@ iframe.pframe{width:100%!important;max-width:100%!important;min-width:0!importan
   </aside>
   <div class="main">
     <header class="top">
-      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu" aria-controls="rail" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <button class="icon-btn search-btn" id="searchBtn" aria-label="Search" onclick="document.body.classList.toggle('search-open');if(document.body.classList.contains('search-open'))document.getElementById('gsearch').focus()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <div class="solo-bar"><a href="#dashboard" id="soloBack" class="btn sm">← <span data-i="back_portal"></span></a></div>
       <div class="search">
@@ -6989,7 +6989,7 @@ init();
 <!-- 2026-11-22 主頁摘要輪播（同 Admin OS 首頁瀏覽方式：分類標籤、彩色卡、左右滑、每格可點進頁面） -->
 <script src="https://saintdou-weng.github.io/ac-admin/shared/home-deck.js" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/psj-keynote.js" defer></script>
-<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-shell.js" defer></script>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-shell.js?v=20261212.1" defer></script>
 <script>
 /* ══════════ 2026-11-25 Paul：調色盤顏色太少、卡片要比背景深一點、手機上還是有點閃 ══════════
    ① 顏色跟其他平台的共用調色盤一樣 20 色（舊的白／淡綠／淡黃／淡藍／粉紅／米色／海軍藍／墨綠／黑色／酒紅／紫色存檔照樣認得）。
@@ -7036,7 +7036,7 @@ init();
   function tintClose(){var p=$('#tintPop');if(p)p.remove();var s=$('#tintScrim');if(s)s.remove()}
   function railSync(){var r=$('#rail');if(!r)return;if(!r.querySelector('.rail-x')){var b=document.createElement('button');b.type='button';b.className='rail-x';b.setAttribute('aria-label','close');b.textContent='✕';b.onclick=function(e){e.stopPropagation();railClose()};r.insertBefore(b,r.firstChild)}
     var open=r.classList.contains('open')&&matchMedia('(max-width:760px)').matches,s=$('#railScrim');
-    if(open&&!s){s=document.createElement('div');s.id='railScrim';s.onclick=railClose;document.body.appendChild(s)}else if(!open&&s)s.remove()}
+    if(s)s.remove();var btn=$('#menuBtn');if(btn)btn.setAttribute('aria-expanded',String(open));}
   function tintSync(){var p=$('#tintPop'),s=$('#tintScrim');if(p){p.style.position='fixed';if(!p.querySelector('.tint-x')){var b=document.createElement('button');b.type='button';b.className='tint-x';b.textContent='✕';b.onclick=function(e){e.stopPropagation();tintClose()};p.appendChild(b)}
       if(!s){s=document.createElement('div');s.id='tintScrim';s.onclick=tintClose;document.body.appendChild(s)}}else if(s)s.remove()}
   function boot(){var r=$('#rail');if(r)new MutationObserver(railSync).observe(r,{attributes:true,attributeFilter:['class']});railSync();
