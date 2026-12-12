@@ -1903,6 +1903,7 @@ function erpMfSet(k,id,el){const f=erpMfState(k),v=[...el.selectedOptions].map(o
 function erpMfReset(k){S(k).mf={period:[],fields:{}};S(k).cust='';S(k).page=0;rerender()}
 function erpMfReport(k){const cfg=CFG[k],st=S(k),f=erpMfState(k),rows=erpMfRows(k),p=f.period.length?f.period.join('、'):periodLabel(st.pt,rangeOf(st));let h=pageHead(k,stdActs(k))+navFor(k)+'<p class="note info small">'+esc(p)+' · '+fmt(rows.length)+' '+tt('筆符合；統計與明細使用同一批資料。',' matching rows; cards and details share the same records.')+'</p>';
 if(rows.length){h+='<div class="kpis">'+kpisFor6(k,rows)+'</div>';const d=st.dim&&st.dim!=='period'?st.dim:cfg.date||cfg.yearF?'period':null;if(d){const groups=new Map();for(const r of rows){const v=d==='period'?(erpMfKey(k,r)||tt('未填','Missing')):String(r[d]||tt('未填','Missing'));groups.set(v,(groups.get(v)||0)+1)}const a=[...groups].sort((a,b)=>d==='period'?b[0].localeCompare(a[0]):b[1]-a[1]);h+='<div class="panel mt"><h2>'+tt('篩選結果 · 筆數分布','Filtered record count')+'</h2>'+barChart(a.slice(0,24).map(x=>x[1]),a.slice(0,24).map(x=>x[0]),tt('筆數','Records'),{full:1})+'</div>'}}
+if(rows.length&&(k==='purchase'||k==='pprice'||k==='receiving')){const ds=ERP_MF_FIELDS.filter(([id])=>rows.some(r=>r[id]!=null&&r[id]!=='')),dim=st.dim&&ds.some(x=>x[0]===st.dim)?st.dim:'supplier';const opts=[['period',tt('期間','Period')],...ds.map(([id,z,e])=>[id,tt(z,e)])];h+='<div class="panel mt"><h2>'+tt('篩選後分組報表','Filtered grouped report')+'</h2><label>'+tt('分組','Group by')+' <select class="inp" onchange="S(\''+k+'\').dim=this.value;rerender()">'+opts.map(([id,l])=>'<option value="'+id+'" '+(id===(st.dim||dim)?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';const use=st.dim||dim,by=new Map();for(const r of rows){const label=use==='period'?(erpMfKey(k,r)||'—'):String(r[use]||'—'),cur=String(r.currency||'—'),key=JSON.stringify([label,cur]);const a=by.get(key)||{label,cur,n:0,ordered:0,received:0,known:0,recvKnown:0};a.n++;if(r.qty!=null&&r.price!=null&&r.qty!==''&&r.price!==''&&Number.isFinite(+r.qty)&&Number.isFinite(+r.price)){a.ordered+=+r.qty*+r.price;a.known++}if(r.amount!=null&&r.amount!==''&&Number.isFinite(+r.amount)){a.received+=+r.amount;a.recvKnown++}by.set(key,a)}const a=[...by.values()].sort((a,b)=>b.ordered-a.ordered||b.n-a.n);h+='<div class="tbl-wrap"><table class="t list"><thead><tr><th>'+tt('分組','Group')+'</th><th>'+tt('幣別','Currency')+'</th><th class="r">'+tt('筆數','Rows')+'</th><th class="r">'+tt('採購金額','Ordered value')+'</th><th class="r">'+tt('進貨金額','Received value')+'</th></tr></thead><tbody>'+a.map(x=>'<tr><td>'+esc(x.label)+'</td><td>'+esc(x.cur)+'</td><td class="r">'+fmt(x.n)+'</td><td class="r">'+(x.known?fmt(x.ordered,2):'—')+'</td><td class="r">'+(x.recvKnown?fmt(x.received,2):'—')+'</td></tr>').join('')+'</tbody></table></div><p class="small muted">'+tt('幣別分開；缺少金額以 — 顯示，部分已知金額不代表完整總額。','Currencies separated; missing amounts shown as —; known subtotals may be incomplete.')+'</p></div>'}
 h+='<div class="toolbar"><input class="inp grow" id="q_'+k+'" placeholder="'+esc(t('filter'))+'" value="'+esc(st.q||'')+'" oninput="S(\''+k+'\').q=this.value;S(\''+k+'\').page=0;debounceRender(\'q_'+k+'\')"><button class="btn sm" onclick="exportCSV(\''+k+'\')">'+tt('匯出篩選明細','Export filtered rows')+'</button></div>'+tableHTML(k,rows);return h;}
 
 function filterRows(k){
@@ -1929,7 +1930,7 @@ function navFor(k){const cfg=CFG[k]||{};if(cfg.snap){const sr=snapRows(k,asOfDat
 function toolbar(k){
  const cfg=CFG[k],st=S(k);
  return `<div class="toolbar">
-  ${cfg.cust?`<select class="inp" style="width:auto" id="cf_${k}" onchange="S('${k}').cust=this.value;S('${k}').page=0;rerender()"><option value="">${esc(t('customer'))}: ${esc(t('ALL'))}</option>${custList(cfg.data()).map(c=>`<option ${st.cust===c?'selected':''}>${c}</option>`).join('')}</select>`:''}
+  ${cfg.cust&&!ERP_MF_PAGES.has(k)?`<select class="inp" style="width:auto" id="cf_${k}" onchange="S('${k}').cust=this.value;S('${k}').page=0;rerender()"><option value="">${esc(t('customer'))}: ${esc(t('ALL'))}</option>${custList(cfg.data()).map(c=>`<option ${st.cust===c?'selected':''}>${c}</option>`).join('')}</select>`:''}
   <input class="inp grow" id="q_${k}" placeholder="${esc(t('filter'))}" value="${esc(st.q)}" oninput="S('${k}').q=this.value;S('${k}').page=0;debounceRender('q_${k}')"></div>`;
 }
 let dT; function debounceRender(focusId){clearTimeout(dT);dT=setTimeout(()=>{rerender();const el=document.getElementById(focusId);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}},250)}
@@ -7005,7 +7006,7 @@ init();
  dk(LS.get('psjerp_tint','white'));
 }catch(e){console.warn('tint+',e)}})();
 </script>
-<script src="psj-pricetrack.js?v=1.4"></script>
+<script src="psj-pricetrack.js?v=20261212.multi4"></script>
 <script src="abnormal-manager.js?v=20261209.1"></script>
 <script src="abnormal-inbox-core.js?v=20261209.1"></script>
 <script src="abnormal-inbox.js?v=20261209.1"></script>
