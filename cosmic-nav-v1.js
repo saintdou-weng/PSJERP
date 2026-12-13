@@ -106,20 +106,153 @@ sh.innerHTML=`<style>
 .tiny:not(.row) .bar+.bar{display:flex}
 .tiny:not(.row) .bar:first-child strong,.tiny:not(.row) [data-a=direction],.tiny:not(.row) .zoom{display:none}
 
+.shell{position:relative}
+.shell.wide{position:fixed}
+.bar button[data-a=speed]{color:var(--accent)}
+.bar button[data-a=speed][aria-expanded=true]{color:var(--base);background:var(--accent)}
+.pacePanel{position:absolute;z-index:8;top:46px;right:6px;width:min(322px,calc(100% - 12px));max-height:calc(100% - 51px);overflow:auto;overscroll-behavior:contain;border-radius:14px;padding:10px 12px;background:var(--base);color:#f7faf9;border:1px solid var(--edge);box-shadow:0 12px 32px #0005;touch-action:pan-y}
+.pacePanel[hidden]{display:none}
+.paceHead,.paceFoot,.paceBody label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.paceHead strong{font-size:15px;color:var(--accent)}
+.paceBody label{min-height:44px;font-size:13px;border-bottom:1px solid var(--edge)}
+.paceBody label span{width:29%;overflow-wrap:anywhere}
+.paceBody b{min-width:42px;text-align:right;color:var(--accent);font-variant-numeric:tabular-nums}
+.paceBody input{width:35%;margin:0;flex:auto;min-width:55px;height:38px;cursor:pointer;accent-color:var(--accent);touch-action:none}
+.pacePanel button{color:#fff;cursor:pointer;font:inherit;font-size:13px;border-radius:8px;background:var(--surface);border:1px solid var(--edge);padding:6px 10px;min-height:34px}
+.pacePanel [data-a=paceClose]{font:21px/1 system-ui;min-width:36px;padding:4px}
+.pacePanel [data-a=paceDone]{background:var(--accent);color:var(--base);font-weight:700;min-width:70px}
+.paceFoot{padding-top:9px}
+@container(max-width:400px){
+ .bar:first-child{gap:4px;padding-inline:5px;flex-wrap:nowrap}
+ .bar:first-child strong{font-size:12px;flex:1 1 55px;min-width:0;line-height:1.12}
+ .bar:first-child button,.bar:first-child select{font-size:12px;padding:4px;min-width:30px}
+}
+@container(max-width:314px){
+ .bar:first-child{gap:3px;padding-inline:3px}
+ .bar:first-child button,.bar:first-child select{padding:3px;min-width:27px}
+ .bar:first-child strong{font-size:11px}
+}
+@container(min-width:580px) and (max-width:735px){
+ .row .bar:first-child{flex-wrap:nowrap;padding-inline:4px;gap:3px}
+ .row .bar:first-child strong{min-width:0;line-height:1.1}
+ .row .bar+.bar{padding-inline:3px;gap:3px}
+ .row .bar button,.row .bar select{min-width:26px;padding-inline:4px}
+}
+@container(min-width:540px){
+ .pacePanel{width:min(530px,calc(100% - 12px))}
+ .paceBody{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+ .paceBody label{min-height:36px}
+ .paceBody input{height:32px}
+ .paceHead{height:30px}
+ .paceFoot{padding-top:6px}
+}
+.tiny .pacePanel{top:3px;max-height:calc(100% - 6px)}
 </style>
 
 <div class="shell ${jp?"hr":"erp"}">
-<div class="bar"><strong></strong><button data-a="garden"></button><select data-a="light"><option value="0"></option><option value="1"></option><option value="2"></option></select><button data-a="lamp">☀</button><button data-a="wide">⛶</button></div>
+<div class="bar"><strong></strong><button data-a="garden"></button><select data-a="light"><option value="0"></option><option value="1"></option><option value="2"></option></select><button type="button" data-a="speed" aria-expanded="false"></button><button data-a="lamp">☀</button><button data-a="wide">⛶</button></div>
 <div class="bar"><select data-a="layout"></select><button data-a="direction"></button><button data-a="motion"></button>
 <div class="zoom"><button data-a="minus">−</button><span data-a="zoom">100%</span><button data-a="plus">＋</button><button data-a="reset">1:1</button></div></div>
 <div class="view" data-noswipe="1"><canvas data-noswipe="1"></canvas></div>
 <div class="links groups"></div>
 <div class="links sub" hidden></div>
+<div class="pacePanel" id="pacePanel" role="group" aria-labelledby="speedTitle" hidden data-noswipe="1">
+<div class="paceHead"><strong id="speedTitle"></strong><button data-a="paceClose" type="button">×</button></div>
+<div class="paceBody"></div>
+<div class="paceFoot"><button type="button" data-a="paceReset"></button><button type="button" data-a="paceDone"></button></div>
+</div>
 <div class="note"></div></div>`;
 const q=s=>sh.querySelector(s),ctrl=n=>q('[data-a="'+n+'"]');let C=q('canvas');q('strong').textContent=title;host.dataset.house=platform;C.setAttribute('aria-label',title);
 [['日景','Day','ថ្ងៃ'],['夕陽','Dusk','ល្ងាច'],['夜景','Night','យប់']].forEach((v,i)=>ctrl('light').options[i].textContent=T(...v));
 const key='psj_house_v1_'+platform;let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch(_){}
 let garden=false;let direction=saved.direction===-1?-1:1,lamps=saved.lamps!==false;let yaw=.48,pitch=.49,zoom=1,light=[0,1,2].includes(saved.light)?saved.light:0,motion=saved.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches,dead=false,visible=true,raf=0,last=0,time=jp?.4:.12,W=1,H=1,scale=1,focus=-1,dirty=true,drag=new Map(),pinch=0;
+// Each platform keeps the controls in its own house preference object.
+const tea=platform==='psjhr',rail=platform==='psjgas'
+const rates=[
+ ['people',55,T(tea?'散步與輪替':'人物與輪替','People & turns','មនុស្ស និងវេន')],
+ ['travel',45,rail?T('火車','Train','រថភ្លើង'):tea?T('機車','Motorbike','ម៉ូតូ'):T('汽車','Cars','រថយន្ត')],
+ ...(tea?[['cycle',45,T('腳踏車','Bicycle','កង់')]]:[]),
+ ['spin',45,T('房屋旋轉','Rotation','បង្វិលផ្ទះ')]
+]
+const pace={}
+const speedButton=ctrl('speed'), speedBox=q('.pacePanel')
+speedButton.textContent=T('速度','Speed','ល្បឿន')
+speedButton.setAttribute('aria-controls','pacePanel')
+function revealPace(on){
+ speedButton.setAttribute('aria-expanded',String(on))
+ speedBox.hidden=!on
+ if(on){speedBox.scrollTop=0;speedBox.querySelector('input').focus({preventScroll:true})}
+}
+const speedTitle=q('.paceHead strong')
+speedTitle.textContent=T('動態速度','Animation speed','ល្បឿនចលនា')
+ctrl('paceClose').setAttribute('aria-label',T('關閉','Close','បិទ'))
+ctrl('paceReset').textContent=T('恢復慢速預設','Slow defaults','លំនាំដើម')
+ctrl('paceDone').textContent=T('完成','Done','រួចរាល់')
+const speedInputs=rates.map(([name,base,caption])=>{
+ const label=document.createElement('label'),title=document.createElement('span')
+ const slider=document.createElement('input'),readout=document.createElement('b')
+ title.textContent=caption
+ Object.assign(slider,{type:'range',min:name==='spin'?0:20,max:100,step:5})
+ slider.dataset.speed=name
+ slider.setAttribute('aria-label',caption)
+ function refresh(v){
+  slider.value=String(v)
+  pace[name]=Number(slider.value)
+  readout.textContent=pace[name]===0?T('關閉','Off','បិទ'):slider.value+'%'
+  slider.setAttribute('aria-valuetext',readout.textContent)
+ }
+ const prior=saved.pace?.[name]
+ refresh(Number.isFinite(prior)&&prior>=Number(slider.min)&&prior<=100?prior:base)
+ slider.oninput=()=>refresh(slider.value)
+ slider.onchange=()=>{refresh(slider.value);saveHouse()}
+ label.append(title,slider,readout)
+ q('.paceBody').append(label)
+ return ()=>refresh(base)
+})
+function saveHouse(){
+ try{localStorage.setItem(key,JSON.stringify({motion,light,direction,lamps,layout,pace}))}catch(_){}
+}
+function finishPace(){saveHouse();revealPace(false);speedButton.focus({preventScroll:true})}
+speedButton.onclick=()=>speedBox.hidden?revealPace(true):finishPace()
+ctrl('paceClose').onclick=ctrl('paceDone').onclick=finishPace
+ctrl('paceReset').onclick=()=>{speedInputs.forEach(reset=>reset());saveHouse()}
+sh.addEventListener('keydown',e=>{if(e.key==='Escape'&&!speedBox.hidden){e.stopPropagation();finishPace()}})
+sh.addEventListener('pointerdown',e=>{if(!speedBox.hidden&&!speedBox.contains(e.target)&&e.target!==speedButton){saveHouse();revealPace(false)}})
+// A turn starts with a handover. Once everyone is aboard, run each route
+// from its last position and wait for the last arrival before exchanging roles.
+const handover=rail?11.1:14, duration=rail?41.1:tea?60:54
+let roundNo=0,peopleTime=time,vehicleTime=0,bikeTime=0,returnTime=0
+function advance(dt){
+ const walkRate=pace.people/100
+ time+=dt*walkRate
+ if(peopleTime<handover){
+  const used=Math.min(dt,(handover-peopleTime)/walkRate)
+  peopleTime=Math.min(handover,peopleTime+used*walkRate)
+  if(peopleTime>handover-1e-8)peopleTime=handover
+  dt-=used
+ }
+ if(dt<=0||peopleTime<handover)return
+ const length=duration-handover
+ const previous=vehicleTime
+ vehicleTime=Math.min(length,vehicleTime+dt*pace.travel/100)
+ if(tea)bikeTime=Math.min(length,bikeTime+dt*pace.cycle/100)
+ peopleTime=Math.min(duration,peopleTime+dt*walkRate)
+ if(!rail&&!tea&&vehicleTime>=27.46){
+  const elapsed=Math.min(dt,(vehicleTime-27.46)*100/pace.travel)
+  returnTime=Math.min(4.54,returnTime+elapsed*walkRate)
+ }
+ // Ease in and out near the stop. The orbit has its own speed and can stay fixed.
+ if(!garden&&vehicleTime>previous){
+  const a=previous/length,b=vehicleTime/length
+  const sweep=u=>u-Math.sin(tau*u)/tau*.48
+  yaw+=direction*tau*(sweep(b)-sweep(a))*pace.spin/pace.travel
+ }
+ const ready=rail?peopleTime>=27:tea?peopleTime>=duration&&bikeTime>=length:returnTime>=4.54&&peopleTime>=duration
+ if(vehicleTime>=length&&ready){
+  roundNo++
+  peopleTime=vehicleTime=bikeTime=returnTime=0
+ }
+}
 const rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255),minus=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{let l=Math.hypot(...a)||1;return a.map(v=>v/l)},dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 let mesh=[];function tri(a,b,c,k){mesh.push({a,b,c,n:unit(cross(minus(b,a),minus(c,a))),k:rgb(k)})}function quad(a,b,c,d,k){tri(a,b,c,k);tri(a,c,d,k)}
 function box(x,y,z,w,h,d,k){let p=[[-w/2,-h/2,-d/2],[w/2,-h/2,-d/2],[w/2,-h/2,d/2],[-w/2,-h/2,d/2],[-w/2,h/2,-d/2],[w/2,h/2,-d/2],[w/2,h/2,d/2],[-w/2,h/2,d/2]].map(a=>[a[0]+x,a[1]+y,a[2]+z]);for(let f of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]])quad(...f.map(i=>p[i]),k)}
@@ -268,7 +401,7 @@ function teaHouse(){
   }
  }
  sakura(-4.55,1.59,1.05);sakura(4.56,-3.81,.94)
- for(let i=0;i<11;i++)clump(1.12+i*.39,5.23)
+ for(let i=0;i<9;i++)clump(1.12+i*.39,5.23)
  for(let x of [-1.11,.65])footlamp(x,4.25,true)
  for(let i=0;i<18;i++)box(1.1+i*.212,.097,3.26,.203,.19,3.31,i%3?'b9915b':'c69f67')
  for(let x of [1.87,3.97])box(x,.235,3.16,.81,.099,.77,'993735')
@@ -277,6 +410,16 @@ function teaHouse(){
  cyl(2.92,.978,3.16,.09,.04,ivory)
  stick([2.8,.81,3.16],[2.66,.91,3.16],.066,'245a5b')
  ceramic(2.94,.7,3.56,ivory)
+ // The east end of the veranda opens onto the dirt path.
+ for(let i=0;i<4;i++)box(4.916+i*.193,.097,3.26,.185,.19,3.31,i%2?'b9915b':'c69f67')
+ for(let z of [2.23,4.05])box(4.84,.233,z,.685,.095,.714,'4f8279')
+ cyl(4.84,.408,3.15,.083,.428,cedar)
+ cyl(4.84,.636,3.15,.42,.091,'794122',.42,16)
+ ell(4.84,.794,3.15,.112,.11,.116,'587782')
+ ceramic(4.64,.69,3.32,ivory)
+ ceramic(5.03,.69,2.97,ivory)
+ for(let i=0;i<5;i++)box(4.944,.084-i*.008,4.992+i*.211,.708,.063,.188,'b7a791')
+
 }
 function villa(){
  estate('658453')
@@ -447,11 +590,13 @@ const palette=jp?
  [['883951','f3bb90','2c2023','edb058'],['36455e','d7a174','bcb0a3','a39c87'],['33716e','e5a57c','211e1d','edd5ae']]:
  [['226b80','c28560','2f211e','e8802c'],['ea6644','eeae83','763b26','f5dc9d'],['efe4cc','9e6249','211a1a','265978']]
 palette.push(['e68b34','dc986a','4d2d24','543442'],['416ec1','edb883','231a2a','eff2eb'],['70ae52','986340','251f1d','333e39'])
+if(jp)palette.push(['de6d89','ebb08e','422936','fff1c3'],['38a494','df9c71','231b1e','ffe291'])
 function head(id,h,z=0){
  const [shirt,skin,hair,trim]=palette[id]
  ell(0,h,z,.135,.163,.138,skin)
  ell(0,h+.086,z-.024,.145,.116,.14,hair)
- if(jp&&id!==1)ell(0,h+.203,z-.069,.082,.083,.086,hair)
+ if(jp&&id===7){cyl(0,h+.116,z,.209,.035,'c89045');cyl(0,h+.168,z,.129,.079,'f2ce82',.104)}
+ else if(jp&&id!==1)ell(0,h+.203,z-.069,.082,.083,.086,hair)
  if(!jp&&id===1&&z<0){cyl(0,h+.12,z,.223,.044,'e7c389');cyl(0,h+.172,z,.128,.076,'e0b264',.11)}
  if(!jp&&z>0)cyl(0,h+.078,z,.148,.106,shirt,.132)
  if(!jp&&id!==2)box(0,h+.023,z+.134,.215,.05,.022,iron)
@@ -636,15 +781,20 @@ const bikes=jp?Array.from({length:12},(_,i)=>model(()=>bike(i,true))):[]
 const parked=jp?model(()=>bike(0,false)):null
 const moto=jp?model(scooter):null
 const inner=circuit(6.44),middle=circuit(7.055),outer=circuit(7.72)
-function orbitHR(t){return tau*(Math.floor(t/60)+ease((t%60-14)/44))}
 function teaScene(list){
  for(let i=0;i<16;i++){
   let u=(time*.193+i*.739)%1
   list.push([petal,-4.3+1.9*u+Math.sin(i*32+time)*.47,1.97+.88*Math.cos(i*2)+1.2*u,3.31*(1-u)+.19,i+time])
  }
  for(let i=0;i<3;i++){let a=time*.84+i*2.05;list.push([koi,-3.17+1.27*Math.sin(a),3.63+1.08*Math.cos(a),.116,a-pi/2])}
- const cycle=60,r=Math.floor(time/cycle),t=time-cycle*r
+ const cycle=60,r=roundNo,t=peopleTime
  const ids=roster(r,[4,5,0,1,3,2])
+ // On a short rest while the riders finish, stand with both feet down and look around.
+ function onFoot(id,d,x,z,a){
+  const resting=t>=cycle
+  const turn=resting?.26*Math.sin(time*1.12+id):0
+  list.push([pose(id,'walk',resting?0:Math.floor(d*8/.85)%8),x,z,.05,a+turn])
+ }
  let opening=false
  const entry=[[.26,.28,.445],[.26,1.93,.445],[.26,2.79,.096]]
  const porch=[[-.25,.28,.445],[-.25,1.93,.445],[-.26,2.79,.096],[-.56,4.83,.096],[-.32,5.86,.096]]
@@ -656,11 +806,12 @@ function teaScene(list){
  function lap(kind,road,start,finish,loops,offset,oldId,nextId){
   const out=t>=start,rolling=out||t<finish
   const u=(t+(out?0:cycle)-start)/(cycle+finish-start)
-  const distance=road.length*loops*cruise(u,.025)
+  const segment=kind===1?bikeTime:vehicleTime
+  const distance=road.length*loops*(kind===0?cruise(u,.025):cruise(segment/(duration-handover),.045))
   const [x,z,a]=road.at(offset+distance)
   const id=out?nextId:oldId
   if(kind===0){
-   if(rolling)list.push([pose(id,'walk',Math.floor(distance*8/.85)%8),x,z,.05,a])
+   if(rolling)onFoot(id,distance,x,z,a)
   }else{
    let n=Math.floor(distance*12/2.073)%12
    list.push([kind===2?moto:rolling?bikes[n]:parked,x,z,.05,a])
@@ -673,6 +824,22 @@ function teaScene(list){
   lap(0,inner,7.2,4.7,2,-.3,ids[0],ids[4])
   lap(1,middle,12,6,3,.87,ids[1],ids[5])
   lap(2,outer,11,2,4,-1.87,ids[4],ids[3])
+  // Tea for two on the east veranda, then an unhurried lap past the pond.
+  for(let i=0;i<2;i++){
+   const id=i+6
+   const spot=[4.84,i?2.23:4.05,.296]
+   const path=[spot,[5.366,spot[1],.19],[5.366,4.745,.19],[4.95,5.014,.087],[4.95,5.89,.055],[4.95,6.43,.05]]
+   const end=2.12+i*1.44,home=end+(i?6.15:4.15)
+   const depart=i?26.48:27.65,begin=32+i*1.44
+   if(t<end||t>=begin){
+    const u=((t<end?60:0)+t-begin)/(60+end-begin)
+    const d=inner.length*cruise(u,.038)
+    const [x,z,a]=inner.at(4.95+d)
+    onFoot(id,d,x,z,a)
+   }else if(t<home)stroll(list,id,path.slice().reverse(),(t-end)/(home-end))
+   else if(t<depart)list.push([pose(id,'tea',Math.floor(time*2+id)%8),...spot,i?0:pi])
+   else stroll(list,id,path,(t-depart)/(begin-depart))
+  }
   const sip=(id,i)=>list.push([pose(id,'tea',Math.floor(time*2+id)%8),...spots[i],i?pi/2:-pi/2])
   if(t<.85)sip(ids[2],0)
   else if(t<5.1)path(ids[2],[spots[0],[1.41,2.81,.19],...entry.slice().reverse()],(t-.85)/4.25)
@@ -730,18 +897,16 @@ function lanePose(d){
  const a=(d-straight)/turn
  return [join-turn*Math.cos(a),lane-turn+turn*Math.sin(a),-a]
 }
-function orbit(t){
- const r=Math.floor(t/54),s=t-r*54
- return tau*r+pi*(ease((s-14)/9)+ease((s-29)/10))
-}
 function villaScene(list){
- const r=Math.floor(time/54),t=time-54*r,ids=roster(r,[2,3,4,5,1,0]),day=daylight>0
- const n=r%2?3:2,progress=cruise((t-10)/44,.046)
+ const r=roundNo,t=peopleTime,ids=roster(r,[2,3,4,5,1,0]),day=daylight>0
+ const n=r%2?3:2,progress=cruise(vehicleTime/40,.055)
  const stop=-.99
  const [x,z,a]=ring.at(stop+ring.length*n*progress)
  const c=Math.cos(a),s=Math.sin(a)
- const lift=ease((t-11.4)/1.6)*(1-ease((t-38.5)/1.65))
- const d=t<18?approach*cruise((t-14)/4,.24):t<33?approach+ring.length*cruise((t-18)/15,.092):approach*(1-cruise((t-33)/4,.24))
+ const lift=ease((t-11.4)/1.6)*(1-ease((returnTime-2.1)/1.65))
+ // Wait for the convertible to clear the driveway and keep the cars separated.
+ const v=vehicleTime
+ const d=v<8?approach*cruise((v-4)/4,.24):v<23?approach+ring.length*cruise((v-8)/15,.092):approach*(1-cruise((v-23)/4,.24))
  const [X,Z,A]=lanePose(d)
  const h=.071+.064*(1-ease((Z-5.95)/.82))*(1-ease((Math.abs(X+3.75)-1.57)/.99))*ease((Z+4)/1.4)
  list.push([compact,x,z,.073,a],[suv,X,Z,h,A])
@@ -788,9 +953,13 @@ function villaScene(list){
   else if(t<9.32)walk(3,[chaise,[4.288,4.94,.258],[4.215,6.067,.079],[-.91,6.073,.079],inCar],3.84,9.32)
   if(t<6.04)swim(ids[4],1,t/6.04,1,true)
   else if(t<13.43)walk(4,[east,[3.786,4.323,.26],[3.786,6.166,.083],[-1.72,5.71,.12],[-2.86,4.43,.119],[-2.85,.91,.139],[-2.854,-1.624,.139]],6.04,13.43)
-  else if(t>=37.46&&t<42)walk(4,[[-2.854,-1.624,.139],[-2.854,1.38,.132],steps,front],37.46,42)
+  else if(returnTime>0&&returnTime<4.54){
+   const [xx,zz]=stroll(list,ids[4],[[-2.854,-1.624,.139],[-2.854,1.38,.132],steps,front],returnTime/4.54)
+   if(zz<1.64&&Math.abs(xx+1.29)<.57)house=true
+  }
   // White SUV parks back in its bay before the driver returns through the villa.
-  if(t>=12.9&&t<13.89||t>=37.01&&t<38.13)list.push([suvPanel,-3.09,-1.05,.14,1.12*(flap(12.9,13.47)+flap(37.01,37.71))])
+  const swing=flap(12.9,13.47)+ease((v-27)/.38)*(1-ease((returnTime-.25)/.42))
+  if(swing>0)list.push([suvPanel,-3.09,-1.05,.14,1.12*swing])
   if(t<9.41)swim(ids[5],0,t/9.41,1.5)
   else if(t<12.42)walk(5,[[3.28,2.716,.294],[3.604,2.73,.265],chaise],9.41,12.42)
   else list.push([pose(ids[5],'rest'),...chaise,0])
@@ -880,8 +1049,7 @@ else if(ctx){
 }
 locate();dirty=false}
 function wake(){if(!dead&&visible&&!document.hidden&&!host.hidden&&host.isConnected&&!raf)raf=requestAnimationFrame(frame)}
-function frame(t){raf=0;if(dead||!host.isConnected||host.hidden||document.hidden||!visible){last=0;return}let step=gl?33:140;if(!last||t-last>=step||dirty){let dt=last?Math.min(.22,(t-last)/1000):0;last=t;if(motion&&!drag.size){const prev=time;time+=dt;
- if(!garden)yaw+=direction*(jp?orbitHR(time)-orbitHR(prev):orbit(time)-orbit(prev));
+function frame(t){raf=0;if(dead||!host.isConnected||host.hidden||document.hidden||!visible){last=0;return}let step=gl?33:140;if(!last||t-last>=step||dirty){let dt=last?Math.min(.22,(t-last)/1000):0;last=t;if(motion&&!drag.size){advance(dt);
  daylight=Math.max(0,Math.min(1,daylight+(light===2?-1:1)*dt/5))}draw()}if(motion&&!drag.size)wake()}
 function resize(){let b=C.getBoundingClientRect();if(!b.width||!b.height)return;W=b.width;H=b.height;let d=gl?Math.min(devicePixelRatio||1,1.5):Math.min(1.2,730/Math.max(W,H));C.width=Math.round(W*d);C.height=Math.round(H*d);dirty=true;wake()}
 function sync(){
@@ -895,7 +1063,7 @@ function sync(){
  ctrl('lamp').setAttribute('aria-pressed',String(lamps&&light!==0));
  ctrl('wide').title=T('放大檢視','Expand view','ពង្រីក');
  for(let n of ['direction','lamp','wide'])ctrl(n).setAttribute('aria-label',ctrl(n).title);
- ctrl('motion').textContent=motion?T('暫停','Pause','ផ្អាក'):T('播放','Play','លេង');ctrl('motion').setAttribute('aria-pressed',String(motion));ctrl('light').value=String(light);ctrl('zoom').textContent=Math.round(zoom*100)+'%';q('.view').style.background=[jp?'radial-gradient(ellipse,#fff2df,#b5ad98)':'radial-gradient(ellipse,#e4f4f2,#85afbd)','radial-gradient(ellipse,#ecbc86,#55435a)','radial-gradient(ellipse,#253e53,#070d17)'][light];try{localStorage.setItem(key,JSON.stringify({motion,light,direction,lamps,layout}))}catch(_){}dirty=true;wake()}
+ ctrl('motion').textContent=motion?T('暫停','Pause','ផ្អាក'):T('播放','Play','លេង');ctrl('motion').setAttribute('aria-pressed',String(motion));ctrl('light').value=String(light);ctrl('zoom').textContent=Math.round(zoom*100)+'%';q('.view').style.background=[jp?'radial-gradient(ellipse,#fff2df,#b5ad98)':'radial-gradient(ellipse,#e4f4f2,#85afbd)','radial-gradient(ellipse,#ecbc86,#55435a)','radial-gradient(ellipse,#253e53,#070d17)'][light];saveHouse();dirty=true;wake()}
 // Use only the space between this site's header and bottom dock.
 const shell=q('.shell'), menu=q('.groups'), sub=q('.sub'), view=q('.view');
 let layout=['top','bottom','ring','pin'].includes(saved.layout)?saved.layout:'bottom'
