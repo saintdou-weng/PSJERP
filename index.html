@@ -5978,6 +5978,24 @@ init();
   if(rest.length)await _hf2(rest);
   if(acc.length)await sendToAcc(acc,acc.length===1?kind:'overview') };
 
+ /* ══ G. 智慧匯入：成品倉的「成品庫存月報」（FINISHED GOODS STOCK REPORT，各客戶分頁）→ 成品庫存表（p-fg）自己的匯入程式（J53）
+    只交給那頁預覽；要按那頁的「確認存入」才寫入，同檔重匯由那頁去重。Outlook .msg／.eml 郵件也一起交過去（那頁會拆附件）。 ══ */
+ const isFGStock=wb=>(wb.SheetNames||[]).some(sn=>{ const t=(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',blankrows:false})||[]).slice(0,6).map(r=>r.join(' ')).join('\n').toLowerCase();
+   return /finished goods stock report/.test(t)||(/self key/.test(t)&&/storage date/.test(t)) });
+ const waitFG=()=>new Promise((res,rej)=>{ const t0=Date.now(); (function w(){ try{ const fr=document.querySelector('iframe.pframe'); const cw=fr&&fr.contentWindow; if(cw&&/VRT_FG_Inventory/.test(fr.src)&&typeof cw.handleFiles==='function'&&typeof cw.goTab==='function'&&cw.document.readyState!=='loading')return res(cw) }catch(e){} if(Date.now()-t0>45000)return rej(new Error(tt('成品庫存頁載入逾時','FG inventory page timed out'))); setTimeout(w,400) })() });
+ window.sendToFG=async function(files){ go('p-fg'); try{ const cw=await waitFG(); await new Promise(r=>setTimeout(r,1200));
+   const fx=[]; for(const f of files){ const u=new cw.Uint8Array(await f.arrayBuffer()); fx.push(new cw.File([u],f.name,{type:f.type,lastModified:f.lastModified||Date.now()})) }
+   const tb=[...cw.document.querySelectorAll('.tab')].find(x=>/goTab\('upload'/.test(x.getAttribute('onclick')||'')); cw.goTab('upload',tb||null);
+   await cw.handleFiles(fx); toast(tt('成品庫存月報交給成品庫存頁預覽：','FG stock report → FG inventory preview: ')+files.length+tt('（確認後才存入）',' (saved only after you confirm)')) }catch(e){ toast(String(e.message||e)) } };
+ try{ const fi=document.getElementById('fileIn'); if(fi&&!/\.msg/.test(fi.accept))fi.accept+=',.msg,.eml' }catch(e){}
+ const _hf3=handleFiles; handleFiles=async function(list){ const files=[...(list||[])]; const rest=[], fg=[];
+  for(const f of files){ const nm=f.name||'';
+   if(/\.(msg|eml)$/i.test(nm)&&/\bfg\b|finished|stock|成品/i.test(nm)){ fg.push(f); continue }
+   if(/\.xlsx?$/i.test(nm)&&window.XLSX){ try{ const {aoa}=await readAOA(f); if(!detectReport(aoa)){ const wb=XLSX.read(await f.arrayBuffer(),{type:'array',sheetRows:8}); if(isFGStock(wb)){fg.push(f);continue} } }catch(e){} }
+   rest.push(f) }
+  if(rest.length)await _hf3(rest);
+  if(fg.length)await sendToFG(fg) };
+
  /* ══ G. 財務總覽小卡（ACC 最新月份） ══ */
  const accCard=function(h){ h=String(h); if(SECTION!=='fin')return h; const E=accExpense(); if(!E.length)return h; const e=E[E.length-1];
   const wipP=Object.keys((ACC.state||{}).periods||{}).filter(p=>accMod(p,'wip')).sort().pop(); const fgP=Object.keys((ACC.state||{}).periods||{}).filter(p=>accMod(p,'fg')).sort().pop();
