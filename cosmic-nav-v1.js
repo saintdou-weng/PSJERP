@@ -75,8 +75,8 @@ return {stop(){dead=true;cancelAnimationFrame(raf);ro.disconnect();io.disconnect
 }};
 })();
 (()=>{'use strict';const d=document,p=location.pathname.toLowerCase().split('/')[1],ga=p==='psjgas';if(!['psjgas','psjerp','psjhr'].includes(p)||window.VRTPsjAdminGraph)return;window.VRTPsjAdminGraph=true;const $=id=>d.getElementById(id),PREFKEY='psj_admin_cosmic_v2_'+p,get=(k,f)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??f}catch(_){return f}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}},lang=()=>/^en/i.test(d.documentElement.lang)?'en':/^km/i.test(d.documentElement.lang)?'km':'zh',t=(z,e,k)=>lang()==='en'?e:lang()==='km'?(k||e):z,E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),nm=o=>o.name,pages=s=>s.items;
-let SYS=[],status={},signature='',classic=true,root=null,host=null,queued=false,graphDirty=true;let houseMode=false,houseMount=null,houseSig='',houseLoad=null,houseTicket=0,housePending='',houseHost=null;const CAR=()=>SYS;
-function groups(){let list=[],g;const nav=ga?d.querySelector('#ga-sidebar'):d.querySelector('#nav');if(!nav)return list;const icons=['◈','👥','🛡','📋','🏭','📦','⚙','📊'];for(const el of nav.querySelectorAll(ga?'.nav-caption,.nav-btn':'.nav-g,a[href^="#"]')){if(el.matches('.nav-caption,.nav-g')){g={id:'g'+list.length,name:el.textContent.trim(),icon:icons[list.length%icons.length],items:[]};list.push(g);continue}const k=ga?el.dataset.route:el.getAttribute('href')?.slice(1);if(!k||k==='dashboard'||k==='overview')continue;if(!g){g={id:'g0',name:t('功能','Functions','មុខងារ'),icon:'◈',items:[]};list.push(g)}const label=(el.querySelector(ga?'span':'span:not(.ic):not(.ct):not(.bd)')||el).textContent.trim();if(label)g.items.push({k,name:label,ic:el.querySelector('.ic')?.textContent.trim()||'✦'});}return list.filter(x=>x.items.length)}
+let SYS=[],status={},signature='',classic=!ga,root=null,host=null,queued=false,graphDirty=true;let houseMode=false,houseMount=null,houseSig='',houseLoad=null,houseTicket=0,housePending='',houseHost=null;const CAR=()=>SYS;
+function groups(){let list=[],g;const nav=ga?d.querySelector('#ga-sidebar'):d.querySelector('#nav');if(!nav)return list;const icons=['◈','👥','🛡','📋','🏭','📦','⚙','📊'];for(const el of nav.querySelectorAll(ga?'.nav-caption,.nav-btn':'.nav-g,a[href^="#"]')){if(el.matches('.nav-caption,.nav-g')){g={id:'g'+list.length,name:el.textContent.trim(),icon:icons[list.length%icons.length],items:[]};list.push(g);continue}const k=ga?el.dataset.route:el.getAttribute('href')?.slice(1);if(!k||k==='dashboard'||k==='home'||(!ga&&k==='overview'))continue;if(!g){g={id:'g0',name:t('功能','Functions','មុខងារ'),icon:'◈',items:[]};list.push(g)}const label=(el.querySelector(ga?'span':'span:not(.ic):not(.ct):not(.bd)')||el).textContent.trim();if(label)g.items.push({k,name:label,ic:el.querySelector('.ic')?.textContent.trim()||'✦'});}return list.filter(x=>x.items.length)}
 function open(id,k){if(!k)return;const nav=ga?d.querySelector('#ga-sidebar'):d.querySelector('#nav');const el=[...(nav?.querySelectorAll(ga?'[data-route]':'a[href^="#"]')||[])].find(x=>(ga?x.dataset.route:x.getAttribute('href')?.slice(1))===k);if(el){el.click();if(!ga&&location.hash==='#dashboard')location.hash=k;}else location.hash=k;}
 function stopHouse(){houseTicket++;houseMount?.stop();houseMount=null;houseSig='';housePending='';houseHost=null;}
 function loadHouse(){
@@ -96,14 +96,14 @@ function showCards(on,house=false){
  const graph=$('osGraphHome'),h=$('psjHouseHome');graph.hidden=on||house;h.hidden=!house;
  for(const button of root.querySelectorAll('[data-mode]'))button.setAttribute('aria-pressed',String(button.dataset.mode===(house?'house':on?'cards':'graph')));
  const content=$('ga-content');
- if(ga)content?.classList.toggle('psjCosmicHidden',!on);
+ if(ga)content?.classList.remove('psjCosmicHidden');
  else for(const child of root.parentElement.children)if(child!==root)child.classList.toggle('psjCosmicHidden',!on);
  if(on||house)window.VRTMenuFullscreen?.exit();
  if(house){if(graph.childNodes.length){graph.replaceChildren();graphDirty=true;}mountHouse();}
  else{if(houseMount||housePending||houseHost)stopHouse();if(!on&&graphDirty){osGraphRender();graphDirty=false;}}
 }
-function homeRoute(hash){return !hash||hash===(ga?'#overview':'#dashboard');}
-function resetMode(){classic=true;houseMode=false;stopHouse();osSettingsOpen=false;}
+function homeRoute(hash){return !hash||hash===(ga?'#home':'#dashboard');}
+function resetMode(){classic=!ga;houseMode=false;stopHouse();osSettingsOpen=false;}
 function refresh(){
  if(!homeRoute(location.hash)){
   resetMode();
