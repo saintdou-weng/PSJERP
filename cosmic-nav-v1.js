@@ -147,6 +147,24 @@ sh.innerHTML=`<style>
  .paceFoot{padding-top:6px}
 }
 .tiny .pacePanel{top:3px;max-height:calc(100% - 6px)}
+.timetable{min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;margin-top:3px}
+.timetable select{background:var(--surface);border:1px solid var(--edge);border-radius:8px;color:white;padding:5px 8px;max-width:67%;min-height:35px;font:inherit}
+.timetable option{background:#26383a;color:white}
+.paceHint{font-size:11px;opacity:.82;margin-top:3px;line-height:1.3}
+@container(min-width:540px){.timetable{min-height:32px}.timetable select{min-height:30px}.paceFoot{padding-top:4px}}
+@container(max-width:349px){
+ .pacePanel{top:4px;max-height:calc(100% - 8px);padding:7px 9px}
+ .paceBody label{min-height:39px}
+}
+@container(min-width:540px){
+ .tiny .pacePanel{padding:6px 10px;width:calc(100% - 12px)}
+ .tiny .paceHead{height:28px}
+ .tiny .paceHint{display:none}
+ .tiny .paceFoot{position:absolute;right:10px;bottom:6px;padding:0}
+ .tiny .paceBody label{min-height:34px}
+ .tiny .timetable{max-width:50%}
+}
+@media(max-height:490px){.short .pacePanel{top:3px;max-height:calc(100% - 6px)}}
 </style>
 
 <div class="shell ${jp?"hr":"erp"}">
@@ -210,49 +228,68 @@ const speedInputs=rates.map(([name,base,caption])=>{
  return ()=>refresh(base)
 })
 function saveHouse(){
- try{localStorage.setItem(key,JSON.stringify({motion,light,direction,lamps,layout,pace}))}catch(_){}
+ try{localStorage.setItem(key,JSON.stringify({motion,light,direction,lamps,layout,pace,interval}))}catch(_){}
 }
 function finishPace(){saveHouse();revealPace(false);speedButton.focus({preventScroll:true})}
 speedButton.onclick=()=>speedBox.hidden?revealPace(true):finishPace()
 ctrl('paceClose').onclick=ctrl('paceDone').onclick=finishPace
-ctrl('paceReset').onclick=()=>{speedInputs.forEach(reset=>reset());saveHouse()}
+ctrl('paceReset').onclick=()=>{speedInputs.forEach(reset=>reset());freq.value='mix';freq.onchange()}
 sh.addEventListener('keydown',e=>{if(e.key==='Escape'&&!speedBox.hidden){e.stopPropagation();finishPace()}})
 sh.addEventListener('pointerdown',e=>{if(!speedBox.hidden&&!speedBox.contains(e.target)&&e.target!==speedButton){saveHouse();revealPace(false)}})
-// A turn starts with a handover. Once everyone is aboard, run each route
-// from its last position and wait for the last arrival before exchanging roles.
-const handover=rail?11.1:14, duration=rail?41.1:tea?60:54
-let roundNo=0,peopleTime=time,vehicleTime=0,bikeTime=0,returnTime=0
-function advance(dt){
- const walkRate=pace.people/100
- time+=dt*walkRate
- if(peopleTime<handover){
-  const used=Math.min(dt,(handover-peopleTime)/walkRate)
-  peopleTime=Math.min(handover,peopleTime+used*walkRate)
-  if(peopleTime>handover-1e-8)peopleTime=handover
-  dt-=used
- }
- if(dt<=0||peopleTime<handover)return
- const length=duration-handover
- const previous=vehicleTime
- vehicleTime=Math.min(length,vehicleTime+dt*pace.travel/100)
- if(tea)bikeTime=Math.min(length,bikeTime+dt*pace.cycle/100)
- peopleTime=Math.min(duration,peopleTime+dt*walkRate)
- if(!rail&&!tea&&vehicleTime>=27.46){
-  const elapsed=Math.min(dt,(vehicleTime-27.46)*100/pace.travel)
-  returnTime=Math.min(4.54,returnTime+elapsed*walkRate)
- }
- // Ease in and out near the stop. The orbit has its own speed and can stay fixed.
- if(!garden&&vehicleTime>previous){
-  const a=previous/length,b=vehicleTime/length
-  const sweep=u=>u-Math.sin(tau*u)/tau*.48
-  yaw+=direction*tau*(sweep(b)-sweep(a))*pace.spin/pace.travel
- }
- const ready=rail?peopleTime>=27:tea?peopleTime>=duration&&bikeTime>=length:returnTime>=4.54&&peopleTime>=duration
- if(vehicleTime>=length&&ready){
-  roundNo++
-  peopleTime=vehicleTime=bikeTime=returnTime=0
- }
+// Route phase is measured in laps. Only the first and last tenth are eased.
+let activeSeconds=0,roundNo=0
+const rand=(a,b)=>a+(b-a)*Math.random(), choose=xs=>xs[Math.floor(Math.random()*xs.length)]
+const intervals=['mix','short','ten','hour','half','day']
+let interval=intervals.includes(saved.interval)?saved.interval:'mix'
+const hours={hour:1,half:12,day:24}
+const journeys=[]
+function plan(j){
+ if(j.onFoot)return
+ const n=interval==='short'?choose([3,4]):interval==='ten'?10:choose([3,4,4,5,6,7,8,9,10])
+ j.goal=hours[interval]?Infinity:Math.max(n,Math.ceil(j.u+.001))
 }
+function journey(){
+ const j={u:0,pos:0,goal:0,started:activeSeconds,arrived:false}
+ journeys.push(j);plan(j);return j
+}
+function leave(j){
+ j.u=j.pos=0;j.arrived=false;j.started=activeSeconds
+ plan(j)
+}
+function move(j,dt){
+ if(j.arrived)return
+ if(!Number.isFinite(j.goal)&&activeSeconds-j.started>=hours[interval]*3600)j.goal=Math.ceil(j.u+.001)
+ const a=.1
+ j.u=Math.min(j.goal+a,j.u+dt)
+ j.pos=j.u<a?j.u*j.u/(2*a):j.u>j.goal?j.goal-(j.goal+a-j.u)**2/(2*a):j.u-a*.5
+ if(j.u>=j.goal+a){j.pos=j.goal;j.arrived=true}
+}
+function advance(dt){
+ const step=dt*pace.people/100,travel=dt*pace.travel/100
+ activeSeconds+=dt;time+=step
+ if(!garden)yaw+=direction*dt*pace.spin/100*Math.PI*2/(rail?41.1:tea?60:54)
+ if(rail)advanceGarden(step,travel)
+ else if(tea)advanceTea(step,travel,dt*pace.cycle/100)
+ else advanceVilla(step,travel)
+}
+const timetable=document.createElement('label'),freq=document.createElement('select')
+timetable.className='timetable'
+const caption=T('停靠間隔','Stops','ចន្លោះពេលឈប់')
+timetable.append(caption,freq)
+freq.setAttribute('aria-label',caption)
+const values=[T('隨機 3–10 圈','Random 3–10 laps','ចៃដន្យ 3–10 ជុំ'),T('3–4 圈','3–4 laps','3–4 ជុំ'),T('10 圈','10 laps','10 ជុំ'),T('1 小時','1 hour','1 ម៉ោង'),T('半天','12 hours','12 ម៉ោង'),T('一天','24 hours','24 ម៉ោង')]
+intervals.forEach((v,i)=>freq.add(new Option(values[i],v)))
+freq.value=interval
+freq.onchange=()=>{
+ interval=freq.value
+ for(const j of journeys)if(!j.arrived&&j.u<j.goal)plan(j)
+ saveHouse()
+}
+q('.paceBody').after(timetable)
+const hint=document.createElement('div')
+hint.className='paceHint'
+hint.textContent=T('按播放時間計算，到站後隨機休息或換人。','Counts playing time. Stops may include a rest or a change.','គិតតាមពេលចាក់។ ឈប់សម្រាក ឬប្ដូរវេន។')
+timetable.after(hint)
 const rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255),minus=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{let l=Math.hypot(...a)||1;return a.map(v=>v/l)},dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 let mesh=[];function tri(a,b,c,k){mesh.push({a,b,c,n:unit(cross(minus(b,a),minus(c,a))),k:rgb(k)})}function quad(a,b,c,d,k){tri(a,b,c,k);tri(a,c,d,k)}
 function box(x,y,z,w,h,d,k){let p=[[-w/2,-h/2,-d/2],[w/2,-h/2,-d/2],[w/2,-h/2,d/2],[-w/2,-h/2,d/2],[-w/2,h/2,-d/2],[w/2,h/2,-d/2],[w/2,h/2,d/2],[-w/2,h/2,d/2]].map(a=>[a[0]+x,a[1]+y,a[2]+z]);for(let f of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]])quad(...f.map(i=>p[i]),k)}
@@ -552,9 +589,9 @@ function grounds(){
    }
   }
   if(jp){
-   strip(0,1.91+rnd()*.14,.039,pick(['bb8958','be8f60','bc8d60','bb8958']))
+   strip(0,2.24+rnd()*.1,.039,pick(['bb8958','be8f60','bc8d60','bb8958']))
    for(let side of [-1,1]){
-    strip(side*.96,.08+rnd()*.14,.045,pick(['996a40','ac7d50','b38251']))
+    strip(side*1.13,.08+rnd()*.14,.045,pick(['996a40','ac7d50','b38251']))
     for(let j=0;j<3;j++){
      const off=side*(j===0?1.06:rnd()*.94),v=rnd()*.061+.024
      box(x-Math.cos(a)*off,.053,z-Math.sin(a)*off,v,.017,v*.75,pick(['907054','cfaa79','d4ab73','ab774d']))
@@ -591,6 +628,7 @@ const palette=jp?
  [['226b80','c28560','2f211e','e8802c'],['ea6644','eeae83','763b26','f5dc9d'],['efe4cc','9e6249','211a1a','265978']]
 palette.push(['e68b34','dc986a','4d2d24','543442'],['416ec1','edb883','231a2a','eff2eb'],['70ae52','986340','251f1d','333e39'])
 if(jp)palette.push(['de6d89','ebb08e','422936','fff1c3'],['38a494','df9c71','231b1e','ffe291'])
+palette.push(jp?['9267bb','dca380','242236','efd67e']:['a64b82','eec392','573937','433267'])
 function head(id,h,z=0){
  const [shirt,skin,hair,trim]=palette[id]
  ell(0,h,z,.135,.163,.138,skin)
@@ -602,7 +640,7 @@ function head(id,h,z=0){
  if(!jp&&id!==2)box(0,h+.023,z+.134,.215,.05,.022,iron)
  else for(let s of [-1,1])ell(s*.048,h+.006,z+.128,.014,.017,.016,'342d29',5,3)
 }
-function upright(id,frame,seated=false){
+function upright(id,frame,seated=false,gesture=''){
  const [shirt,skin,hair,belt]=palette[id],y=seated?.34:.69
  cyl(0,y,0,.151,.4,shirt,.174)
  cyl(0,y-.061,0,.168,.109,belt,.17)
@@ -612,7 +650,7 @@ function upright(id,frame,seated=false){
   cyl(0,y-.224,.034,.195,seated?.13:.295,shirt,.146)
  }
  for(let s of [-1,1]){
-  let wave=Math.sin(frame*pi/4),v=s*wave
+  let wave=Math.sin(frame*pi/4),v=gesture==='talk'||gesture==='photo'?0:s*wave
   if(seated){
    ell(s*.117,.117,.133,.112,.099,.236,shirt)
    let rise=(1+Math.sin(frame*pi/4))*.5,hand=[s*.079,.491+.105*rise,.34-.137*rise]
@@ -623,6 +661,17 @@ function upright(id,frame,seated=false){
   }else{
    stick([s*.071,.521,0],[s*.082,.081,v*.156],.119,jp?shirt:belt)
    box(s*.082,.052,v*.156+.033,.126,.088,.196,iron)
+   if(gesture==='photo'||(gesture==='talk'&&s===1)){
+    const photo=gesture==='photo',lift=photo?.977+.048*wave:.78+.105*wave
+    const elbow=[s*.208,.697,.179]
+    stick([s*.156,.817,0],elbow,.125,shirt)
+    stick(elbow,[s*.12,lift,.29],.077,skin)
+    if(photo&&s===1){
+     box(0,lift,.304,.212,.122,.05,iron)
+     box(0,lift,.343,.085,.085,.034,'677881')
+    }
+    continue
+   }
    const elbow=[s*.191,.655,-v*.067]
    stick([s*.156,.817,0],elbow,jp?.132:.092,shirt)
    stick(elbow,[s*.18,.495,-v*.158],.072,skin)
@@ -686,7 +735,7 @@ function pose(id,action,n=0){
    cyl(0,.647,0,.138,.319,palette[id][0],.157)
    head(id,.942)
    for(let s of [-1,1])stick([.15*s,.745,0],[.154*s,.624,.275],.078,palette[id][1])
-  }else upright(id,n,action==='tea')
+  }else upright(id,n,action==='tea',action)
   }))
  }
  const current=poseCache.get(key)
@@ -709,12 +758,6 @@ let pins=[]
 function mark(n,x,z,y){pins[n]=[x,y,z]}
 
 let daylight=light===2?0:1
-// Each round passes real identities into their next roles.
-function roster(round,map){
- let ids=[0,1,2,3,4,5]
- for(let r=0;r<round%6;r++)ids=map.map(j=>ids[j])
- return ids
-}
 function stroll(list,id,path,u){
  const [x,z,y,a,d]=along(path,u)
  list.push([pose(id,'walk',Math.floor(d*8/.85)%8),x,z,y,a])
@@ -780,80 +823,165 @@ function bike(frame,rider){
 const bikes=jp?Array.from({length:12},(_,i)=>model(()=>bike(i,true))):[]
 const parked=jp?model(()=>bike(0,false)):null
 const moto=jp?model(scooter):null
-const inner=circuit(6.44),middle=circuit(7.055),outer=circuit(7.72)
+// Give people crossing the dirt track priority. Wait for a gap before leaving a seat.
+function crossing(o){
+ if(!gateUser||gateUser.swap>gateUser.span+3.12)return false
+ return gateUser!==o&&(!o||o.k<gateUser.k)
+}
+function deltaOn(road,x,gate){
+ return ((x-gate+1.5*road.length)%road.length)-road.length*.5
+}
+function companionDistance(i){
+ const delay=party.length===2?i*2.05:0,u=chatTime-8-delay
+ const wait=walkSpan*.58-delay,hold=sat((u-wait)/chatSpan)
+ return gardenPath.length*cruise((u-hold*chatSpan)/walkSpan,.037)
+}
+function spaceAt(gate,low,high){
+ for(const k of party){
+  const delta=deltaOn(gardenPath,4.95+companionDistance(k-6),gate.start)
+  if(delta>=low&&delta<=high)return false
+ }
+ for(const o of outings)if(o.k<gate.k){
+  const delta=deltaOn(o.road,o.start+o.road.length*o.j.pos,gate.start)
+  if(delta>=low&&delta<=high)return false
+ }
+ return true
+}
+function holdForCrossing(o){
+ if(!crossing(o))return false
+ const d=deltaOn(o.road,o.start+o.road.length*o.j.pos,gateUser.start)
+ return d>=-1.88&&d<0
+}
+function waitOnPath(){
+ if(!crossing(null))return false
+ for(const k of party){
+  const d=deltaOn(gardenPath,4.95+companionDistance(k-6),gateUser.start)
+  if(d>=-1.85&&d<0)return true
+ }
+ return false
+}
+const gardenPath=circuit(6.15),inner=circuit(6.76),middle=circuit(7.38),outer=circuit(8)
+const teaSeats=[[1.87,3.16,.297],[3.97,3.16,.297],[.15,.26,.445]]
+const outings=jp?[inner,middle,outer].map((road,k)=>{
+ const start=[-.31,1.16,-1.84][k],j=journey()
+ const dock=[start,[6.76,7.38,8][k],.05]
+ const route=[
+  [dock,[-.31,5.653,.075],[-.32,4.04,.09],[1.3,3.93,.192],teaSeats[0]],
+  [dock,[1.16,5.667,.06],[.19,5.63,.087],[.18,4.74,.095],[1.35,4.49,.19],[3.97,4.49,.19],teaSeats[1]],
+  [dock,[-1.84,5.68,.055],[-.28,5.77,.1],[-.26,2.81,.096],[.15,1.91,.445],teaSeats[2]]
+ ][k]
+ if(!k){j.onFoot=true;j.goal=choose([1,2])}
+ j.u=[.92,.25,.62][k];move(j,0)
+ return {j,road,k,start,route,a:k,b:3+k,rest:0,swap:-1,span:[4.45,6.05,6.75][k],kept:false}
+}):[]
+let gateUser=null
+// On the narrow porch, one person steps aside for the next visitor.
+const aside=[[-1.032,5.66,.055],[1.882,5.663,.055],[-2.68,5.667,.055]]
+function departTea(o){
+ leave(o.j)
+ if(!o.k)o.j.goal=choose([1,2,2,3])
+ o.rest=0;o.swap=-1
+}
+function advanceTea(step,travel,cycleStep){
+ advanceWalk(step)
+ for(const o of outings){
+  const {j,k,span}=o
+  if(!j.arrived){
+   if(!holdForCrossing(o))move(j,[step/38,cycleStep/20,travel/15][k])
+   if(j.arrived)o.rest=rand(2,10)
+  }else if(o.rest>0){
+   o.rest-=step
+   if(o.rest<=0&&!o.kept&&Math.random()<.27){o.kept=true;departTea(o)}
+  }else if(o.swap>=0){
+   o.swap+=step
+   if(o.swap>=3+2*span){
+    const old=o.a;o.a=o.b;o.b=old
+    gateUser=null;o.kept=false;departTea(o);roundNo++
+   }
+  }else if(!gateUser&&spaceAt(o,-1.95,.86)){
+   gateUser=o;o.swap=0
+  }
+ }
+}
+const sideSeats=[[4.84,4.05,.296],[4.84,2.23,.296]]
+const walkPaths=sideSeats.map(spot=>[spot,[5.366,spot[1],.19],[5.366,4.745,.19],[4.95,5.014,.087],[4.95,5.89,.055],[4.95,6.15,.05]])
+let chatTime=16,party=[6,7],walkSpan=46,chatSpan=6,restSpan=18,flowerTime=0,look=rand(6,20)
+function advanceWalk(dt){
+ if(!waitOnPath())chatTime+=dt
+ if(chatTime>walkSpan+chatSpan+16+restSpan){
+  chatTime=0
+  party=choose([[6],[7],[6,7],[6,7]])
+  walkSpan=rand(42,55);chatSpan=rand(3,10);restSpan=rand(10,28)
+ }
+ flowerTime+=dt
+ if(flowerTime>=look+21){flowerTime=0;look=rand(9,30)}
+}
+function teaVisitors(list){
+ // A pair slows down for conversation, or one goes out alone while the other drinks tea.
+ for(let id of [6,7]){
+  const i=id-6,path=walkPaths[i],pair=party.length===2
+  const delay=pair?i*2.05:0,start=8+delay,back=start+walkSpan+chatSpan
+  const u=chatTime-start,len=i?7:4.85
+  if(!party.includes(id)||u< -len||chatTime>=back+len){
+   list.push([pose(id,'tea',Math.floor(time*2+id)%8),...sideSeats[i],i?0:pi])
+  }else if(u<0)stroll(list,id,path,1+u/len)
+  else if(chatTime>=back)stroll(list,id,path.slice().reverse(),(chatTime-back)/len)
+  else{
+   const wait=walkSpan*.58-delay
+   const d=companionDistance(i)
+   const [x,z,a]=gardenPath.at(4.95+d)
+   const stop=ease((u-wait+.65)/.65)*(1-ease((u-wait-chatSpan)/.65))
+   const talk=pair?(i?-.19: .22)*(.6+Math.sin(time*1.41)*.4):0
+   const turn=pair?(i?.05:pi):pi*.46
+   list.push([pose(id,stop>.6?'talk':'walk',stop>.6?Math.floor(time*2+id*4)%8:waitOnPath()?0:Math.floor(d*8/.85)%8),x,z,.05,a+talk+turn*stop])
+  }
+ }
+ // Admire the blossom canopy, take a photo and walk back along the pond.
+ const flowerPath=[[-3.26,1.854,.05],[-2.304,1.985,.06],[-1.22,2.544,.066],[-1.27,3.78,.079],[-2.017,3.78,.29],[-3.21,3.78,.57]]
+ const f=flowerTime-look
+ if(f<0)list.push([pose(8,'photo',Math.floor(time*1.4)%8),-3.26,1.854,.05,1.76+.14*Math.sin(time)])
+ else if(f<7||f>=14)stroll(list,8,f<7?flowerPath:flowerPath.slice().reverse(),(f<7?f:f-14)/7)
+ else list.push([pose(8,'walk',0),-3.21,3.78,.57,.11*Math.sin(time)])
+}
+function teaTraffic(list){
+ let doorOpen=false
+ for(const o of outings){
+  const {j,road,start,route,k,a,b,swap:s,span}=o
+  const dist=j.pos*road.length,[x,z,yaw]=road.at(start+dist),f=Math.floor(dist*12/2.073)%12
+  const stand=aside[k],exit=[route[0],[start,5.92,.064],stand]
+  if(k)list.push([k===2?moto:s>=0&&s<span+2?parked:bikes[f],x,z,.05,yaw])
+  if(s<0){
+   list.push([pose(a,k?'ride':'walk',k===2?12:k?f:j.arrived||holdForCrossing(o)?0:Math.floor(dist*8/.85)%8),x,z,.05,yaw])
+   if(k<2)list.push([pose(b,'tea',Math.floor(time*2+b)%8),...teaSeats[k],k?pi/2:-pi/2])
+  }else{
+   const visit=(id,path,progress)=>{
+    const [X,Z]=stroll(list,id,path,progress)
+    if(k===2&&Z<1.65)doorOpen=true
+   }
+   if(s<2)visit(a,exit,s/2)
+   else if(s<span+3)list.push([pose(a,'walk',0),...stand,pi])
+   else visit(a,[stand,...route.slice(1)],(s-span-3)/span)
+   if(s<2){
+    if(k<2)list.push([pose(b,'tea',Math.floor(time*2+b)%8),...teaSeats[k],k?pi/2:-pi/2])
+   }else if(s<span+2)visit(b,route.slice().reverse(),(s-2)/span)
+   else list.push([pose(b,k?'ride':'walk',k===2?12:0),x,z,.05,yaw])
+  }
+  mark(4+k,x,z,1.45)
+ }
+ return doorOpen
+}
 function teaScene(list){
  for(let i=0;i<16;i++){
   let u=(time*.193+i*.739)%1
   list.push([petal,-4.3+1.9*u+Math.sin(i*32+time)*.47,1.97+.88*Math.cos(i*2)+1.2*u,3.31*(1-u)+.19,i+time])
  }
  for(let i=0;i<3;i++){let a=time*.84+i*2.05;list.push([koi,-3.17+1.27*Math.sin(a),3.63+1.08*Math.cos(a),.116,a-pi/2])}
- const cycle=60,r=roundNo,t=peopleTime
- const ids=roster(r,[4,5,0,1,3,2])
- // On a short rest while the riders finish, stand with both feet down and look around.
- function onFoot(id,d,x,z,a){
-  const resting=t>=cycle
-  const turn=resting?.26*Math.sin(time*1.12+id):0
-  list.push([pose(id,'walk',resting?0:Math.floor(d*8/.85)%8),x,z,.05,a+turn])
- }
- let opening=false
- const entry=[[.26,.28,.445],[.26,1.93,.445],[.26,2.79,.096]]
- const porch=[[-.25,.28,.445],[-.25,1.93,.445],[-.26,2.79,.096],[-.56,4.83,.096],[-.32,5.86,.096]]
- const spots=[[1.87,3.16,.297],[3.97,3.16,.297]]
- const path=(id,points,f)=>{
-  const [x,z]=stroll(list,id,points,f)
-  if(z<1.8&&x<.8)opening=true
- }
- function lap(kind,road,start,finish,loops,offset,oldId,nextId){
-  const out=t>=start,rolling=out||t<finish
-  const u=(t+(out?0:cycle)-start)/(cycle+finish-start)
-  const segment=kind===1?bikeTime:vehicleTime
-  const distance=road.length*loops*(kind===0?cruise(u,.025):cruise(segment/(duration-handover),.045))
-  const [x,z,a]=road.at(offset+distance)
-  const id=out?nextId:oldId
-  if(kind===0){
-   if(rolling)onFoot(id,distance,x,z,a)
-  }else{
-   let n=Math.floor(distance*12/2.073)%12
-   list.push([kind===2?moto:rolling?bikes[n]:parked,x,z,.05,a])
-   if(rolling)list.push([pose(id,'ride',kind===2?12:n),x,z,.05,a])
-  }
-  if(rolling||kind)mark(4+kind,x,z,1.45)
- }
  pins=[[0,5.9,-2.1],[-3.22,.82,3.8],[3,1,3.16],[0,1.42,.45],[-.3,1,5.4],[.87,1.4,7],[-1.8,1.4,7.72]]
+ let opening=false
  if(daylight>0){
-  lap(0,inner,7.2,4.7,2,-.3,ids[0],ids[4])
-  lap(1,middle,12,6,3,.87,ids[1],ids[5])
-  lap(2,outer,11,2,4,-1.87,ids[4],ids[3])
-  // Tea for two on the east veranda, then an unhurried lap past the pond.
-  for(let i=0;i<2;i++){
-   const id=i+6
-   const spot=[4.84,i?2.23:4.05,.296]
-   const path=[spot,[5.366,spot[1],.19],[5.366,4.745,.19],[4.95,5.014,.087],[4.95,5.89,.055],[4.95,6.43,.05]]
-   const end=2.12+i*1.44,home=end+(i?6.15:4.15)
-   const depart=i?26.48:27.65,begin=32+i*1.44
-   if(t<end||t>=begin){
-    const u=((t<end?60:0)+t-begin)/(60+end-begin)
-    const d=inner.length*cruise(u,.038)
-    const [x,z,a]=inner.at(4.95+d)
-    onFoot(id,d,x,z,a)
-   }else if(t<home)stroll(list,id,path.slice().reverse(),(t-end)/(home-end))
-   else if(t<depart)list.push([pose(id,'tea',Math.floor(time*2+id)%8),...spot,i?0:pi])
-   else stroll(list,id,path,(t-depart)/(begin-depart))
-  }
-  const sip=(id,i)=>list.push([pose(id,'tea',Math.floor(time*2+id)%8),...spots[i],i?pi/2:-pi/2])
-  if(t<.85)sip(ids[2],0)
-  else if(t<5.1)path(ids[2],[spots[0],[1.41,2.81,.19],...entry.slice().reverse()],(t-.85)/4.25)
-  if(t<2.35)sip(ids[3],1)
-  else if(t<11)path(ids[3],[spots[1],[3.97,4.33,.196],[.98,4.33,.19],[-.28,4.77,.094],[-.74,5.62,.095],[-1.87,7.72,.05]],(t-2.35)/8.65)
-  if(t>=2&&t<7.2)path(ids[4],[[-1.87,7.72,.05],[-1.87,6.21,.05],[-1.13,6.19,.05],[-.3,6.44,.05]],(t-2)/5.2)
-  if(t>=5.35&&t<12)path(ids[5],[...porch,[.87,7.055,.05]],(t-5.35)/6.65)
-  for(let i=0;i<2;i++){
-   const start=i?6:4.7,end=i?13.6:9.45
-   if(t>=end)sip(ids[i],i)
-   else if(t>=start)path(ids[i],i?[[.87,7.055,.05],[.4,5.81,.095],[.39,4.51,.095],[1.12,4.46,.196],[3.97,4.46,.196],spots[i]]:
-    [[-.3,6.44,.05],[-.3,5.75,.095],[-.22,4.75,.095],[.139,3.11,.095],[1.18,2.82,.2],spots[i]],(t-start)/(end-start))
-  }
- }else list.push([moto,-1.87,7.72,.05,-pi/2],[parked,.87,7.055,.05,-pi/2])
+  teaVisitors(list)
+  opening=teaTraffic(list)
+ }else list.push([moto,-1.84,8,.05,-pi/2],[parked,1.16,7.38,.05,-pi/2])
  list.push([door,opening?1.398:0,.431,.447,0])
 }
 // The open car and garage SUV share one lane. Dispatch them half a lap apart.
@@ -897,72 +1025,163 @@ function lanePose(d){
  const a=(d-straight)/turn
  return [join-turn*Math.cos(a),lane-turn+turn*Math.sin(a),-a]
 }
+// A guest owns one place at a time. A transfer reserves the path until the guest arrives.
+const carTrip=jp?null:journey()
+const villaGuests=jp?[]:palette.map((_,id)=>({
+ id,place:['car0','car1','pool0','pool1','bed0','home','home'][id],
+ phase:id===3?.73:.09,wait:rand(9,34),stroke:rand(8.4,11.1)
+}))
+const stop=-.99
+const lobby=[-1.29,.69,.145],hall=[-1.29,1.362,.145],fork=[-1.34,5.91,.134]
+const paths={
+ home:[lobby,hall,fork],
+ car0:[[-1.3,8.07,.077],[-2.72,8.07,.077],[-2.72,6.024,.121],fork],
+ car1:[[-1.3,6.53,.077],fork],
+ garage:[[-2.854,-1.624,.139],[-2.854,1.46,.132],[-2.71,5.41,.119],fork],
+ pool0:[[.055,2.716,.34],[.1,1.594,.279],[-1.05,1.51,.18],fork],
+ pool1:[[2.61,4.304,.34],[3.567,4.304,.27],[3.557,5.86,.145],fork],
+ bed0:[[3.99,3.49,.556],[3.99,5.08,.243],[3.99,5.86,.132],fork],
+ bed1:[[4.99,3.49,.556],[4.99,5.08,.243],[4.99,5.86,.132],fork]
+}
+let transfer=null,queue=[],parkTime=rand(3,7),sameCrew=false,shutterLevel=0
+let suvState='idle',garageWait=4,mergeAt=0,suvProgress=0
+const hasPlace=p=>villaGuests.find(u=>u.place===p)
+const vacant=a=>a.filter(p=>!hasPlace(p))
+const pools=['pool0','pool1'],beds=['bed0','bed1']
+function transferGuest(who,to){
+ const from=who.place
+ let path=paths[from].concat(paths[to].slice(0,-1).reverse())
+ if([from,to].includes('home')){
+  const target=from==='home'?to:from
+  if(['pool0','garage'].includes(target)){
+   path=[lobby,hall,...paths[target].slice(0,-1).reverse()]
+   if(to==='home')path.reverse()
+  }
+ }
+ if(from==='pool1'&&beds.includes(to)||beds.includes(from)&&to==='pool1'){
+  const chair=from==='pool1'?to:from
+  path=[paths.pool1[0],[3.53,4.31,.272],[3.53,5.02,.268],paths[chair][1],paths[chair][0]]
+  if(to==='pool1')path.reverse()
+ }
+ const length=path.slice(1).reduce((l,p,i)=>l+Math.hypot(path[i][0]-p[0],path[i][1]-p[1]),0)
+ transfer={who,from,to,path,t:0,span:length/rand(1.12,1.36)+1.1}
+ who.place='moving'
+}
+function destination(){
+ return choose(['home','home',...vacant(pools),...vacant(beds)])
+}
+function advanceVilla(step,travel){
+ const j=carTrip
+ garageWait-=step
+ // Exercise, sun and indoor breaks have their own durations.
+ for(const u of villaGuests){
+  u.wait-=step
+  if(pools.includes(u.place)){
+   u.phase+=step/u.stroke
+   if(u.phase>=1){
+    u.phase--
+    if(!transfer&&u.wait<=0){
+     if(suvState==='idle'&&garageWait<=0&&j.goal-j.pos>2){
+      suvState='boarding';transferGuest(u,'garage')
+     }else if(Math.random()<.29)u.wait=rand(7,28)
+     else transferGuest(u,choose(['home',...vacant(beds),'home']))
+    }
+   }
+  }
+ }
+ if(transfer){
+  const m=transfer
+  m.t+=step
+  if(m.t>=m.span){
+   m.who.place=m.to;m.who.phase=0;m.who.wait=rand(12,44)
+   if(m.to==='garage'){suvState='ready';mergeAt=Math.ceil(j.pos)+.05}
+   if(m.from==='garage'){suvState='idle';garageWait=rand(28,122)}
+   transfer=null
+  }
+ }
+ if(suvState==='ready'&&j.pos>=mergeAt&&j.goal-mergeAt>1.9)suvState='out'
+ if(suvState==='out'){
+  suvProgress=Math.min(1.84,j.pos-mergeAt)
+  if(suvProgress>=1.84){suvProgress=0;suvState='back'}
+ }
+ if(suvState==='ready'&&(j.arrived||j.goal-mergeAt<=1.9))mergeAt=.05+(j.arrived?0:Math.ceil(j.pos))
+ const openBay=suvState==='boarding'||suvState==='ready'||suvState==='out'||suvState==='back'||transfer?.from==='garage'
+ shutterLevel=sat(shutterLevel+step*(openBay?1:-1)/1.6)
+ if(!j.arrived&&parkTime<=0){
+  // Never shorten a trip across an outstanding garage merge.
+  if(suvState==='out')j.goal=Math.max(j.goal,Math.ceil(mergeAt+1.91))
+  move(j,travel/17)
+  if(j.arrived){
+   roundNo++;parkTime=rand(4,23)
+   const swap=sameCrew?choose([1,2]):choose([0,1,1,2,2])
+   sameCrew=!swap
+   const seats=swap===2?['car0','car1']:swap?[choose(['car0','car1'])]:[]
+   queue=[...seats.map(from=>({from})),...seats.map(to=>({to}))]
+  }
+ }else{
+  parkTime-=step
+  if(j.arrived&&!queue.length&&parkTime<=0&&!transfer){
+   leave(j);if(suvState==='ready')mergeAt=.05
+  }
+ }
+ if(transfer)return
+ if(suvState==='back'){transferGuest(hasPlace('garage'),'home');return}
+ if(queue.length){
+  const {from,to}=queue[0]
+  if(from)transferGuest(hasPlace(from),destination())
+  else{
+   const indoor=villaGuests.filter(u=>u.place==='home').sort((a,b)=>a.wait-b.wait)
+   const replacement=indoor[0]||hasPlace('bed1')||hasPlace('bed0')
+   if(!replacement)return
+   transferGuest(replacement,to)
+  }
+  queue.shift()
+  return
+ }
+ const rested=villaGuests.find(u=>beds.includes(u.place)&&u.wait<=0)
+ if(rested){transferGuest(rested,choose(['home',...vacant(pools)]));return}
+ const free=vacant(pools),chairs=vacant(beds)
+ const guest=villaGuests.find(u=>u.place==='home'&&u.wait<=0)
+ if(guest&&(free.length||chairs.length))transferGuest(guest,choose(free.length?[...free,...free,...chairs]:chairs))
+}
 function villaScene(list){
- const r=roundNo,t=peopleTime,ids=roster(r,[2,3,4,5,1,0]),day=daylight>0
- const n=r%2?3:2,progress=cruise(vehicleTime/40,.055)
- const stop=-.99
- const [x,z,a]=ring.at(stop+ring.length*n*progress)
- const c=Math.cos(a),s=Math.sin(a)
- const lift=ease((t-11.4)/1.6)*(1-ease((returnTime-2.1)/1.65))
- // Wait for the convertible to clear the driveway and keep the cars separated.
- const v=vehicleTime
- const d=v<8?approach*cruise((v-4)/4,.24):v<23?approach+ring.length*cruise((v-8)/15,.092):approach*(1-cruise((v-23)/4,.24))
+ const [x,z,a]=ring.at(stop+ring.length*carTrip.pos),c=Math.cos(a),s=Math.sin(a)
+ // Both vehicles use the same road speed, separated by almost half a lap.
+ const u=suvProgress
+ const d=u<.42?approach*cruise(u/.42,.18):u<1.42?approach+ring.length*(u-.42):approach*(1-cruise((u-1.42)/.42,.18))
  const [X,Z,A]=lanePose(d)
  const h=.071+.064*(1-ease((Z-5.95)/.82))*(1-ease((Math.abs(X+3.75)-1.57)/.99))*ease((Z+4)/1.4)
  list.push([compact,x,z,.073,a],[suv,X,Z,h,A])
  pins=[[1,5.33,-2],[-1.28,1.84,.75],[x,1.1,z],[X,1.25,Z],[.84,.51,3.57],[4.62,1.39,3.72],[3.73,3.7,.6]]
  for(let j=0;j<15;j++){
-  const height=.217+.148*j+lift*2.193
+  const height=.217+.148*j+shutterLevel*2.193
   if(height<2.42)list.push([shutter,-3.75,.642,height,0])
  }
- const flap=(start,end)=>ease((t-start)/.39)*(1-ease((t-end)/.42))
  let house=false
- if(day){
-  // Riders keep their own colours both on deck and in the convertible.
+ if(daylight>0){
+  const m=transfer
+  const flap=p=>!m?0:m.from===p?1-ease((m.t-.51)/.52):m.to===p?1-ease((m.span-m.t-.51)/.52):0
   for(let i=0;i<2;i++){
-   const sign=i?1:-1,off=sign*.25
-   const unload=i?1.24:.56,board=i?9.32:8.09
-   const swing=flap(unload-.48,unload+.37)+flap(board-.57,board+.14)
-   list.push([doorPanel,x+c*sign*.56-s*.313,z+s*sign*.56+c*.313,.07,a+sign*1.03*swing])
-   if(t<unload||t>=board)list.push([pose(ids[i+(t>=board?2:0)],'drive'),x+off*c+.068*s,z+off*s-.068*c,.073,a])
+   const sign=i?1:-1,off=sign*.25,seat='car'+i,rider=hasPlace(seat)
+   list.push([doorPanel,x+c*sign*.56-s*.313,z+s*sign*.56+c*.313,.07,a+sign*1.03*flap(seat)])
+   if(rider)list.push([pose(rider.id,'drive'),x+off*c+.068*s,z+off*s-.068*c,.073,a])
   }
-  // Two independent lanes with short turns. A swimmer finishes at the pool edge.
-  function swim(id,laneIndex,f,count,reverse=false){
-   let theta=tau*f*count
-   let dx=-Math.cos(theta)*(reverse?-1:1),dz=Math.sin(theta)
-   let px=1.33+dx*1.28,pz=(laneIndex?4.304:2.716)+dz*.343
-   const yaw=Math.atan2(-dz*(reverse?-1:1)*1.28,Math.cos(theta)*.343)
-   list.push([pose(id,'swim',Math.floor(time*7+id)%8),px,pz,.342,yaw])
-   mark(4,px,pz,.49)
-  }
-  const walk=(i,path,begin,end)=>{
-   let [u,v]=stroll(list,ids[i],path,(t-begin)/(end-begin))
-   if(Math.abs(u+1.29)<.57&&v<1.64)house=true
-  }
-  const front=[-1.29,.69,.145],steps=[-1.29,1.347,.147]
-  const inCar=[stop-.314,6.55,.084],outCar=[stop-.32,8.034,.074]
-  const chaise=[3.99,3.49,.556]
-  const deck=[-1.23,5.79,.124]
-  const east=[3.27,4.29,.281]
-  if(t>=.56&&t<9.54)walk(0,[outCar,[-2.731,8.035,.074],[-2.731,6.03,.118],[-.832,5.65,.164],[-.98,1.51,.209],[.111,1.541,.279],[.111,2.21,.33]],.56,9.54)
-  else if(t>=9.54)swim(ids[0],0,(t-9.54)/44.46,5)
-  if(t>=1.24&&t<8.21)walk(1,[inCar,deck,[3.117,5.59,.126],[3.28,4.29,.269],east],1.24,8.21)
-  else if(t>=8.21)swim(ids[1],1,(t-8.21)/45.79,5,true)
-  if(t>=2.59&&t<8.09)walk(2,[front,steps,[-1.643,1.83,.143],[-1.693,5.98,.138],[-2.56,6.13,.118],[-2.56,8.035,.07],outCar],2.59,8.09)
-  if(t<3.84)list.push([pose(ids[3],'rest'),...chaise,0])
-  else if(t<9.32)walk(3,[chaise,[4.288,4.94,.258],[4.215,6.067,.079],[-.91,6.073,.079],inCar],3.84,9.32)
-  if(t<6.04)swim(ids[4],1,t/6.04,1,true)
-  else if(t<13.43)walk(4,[east,[3.786,4.323,.26],[3.786,6.166,.083],[-1.72,5.71,.12],[-2.86,4.43,.119],[-2.85,.91,.139],[-2.854,-1.624,.139]],6.04,13.43)
-  else if(returnTime>0&&returnTime<4.54){
-   const [xx,zz]=stroll(list,ids[4],[[-2.854,-1.624,.139],[-2.854,1.38,.132],steps,front],returnTime/4.54)
-   if(zz<1.64&&Math.abs(xx+1.29)<.57)house=true
-  }
-  // White SUV parks back in its bay before the driver returns through the villa.
-  const swing=flap(12.9,13.47)+ease((v-27)/.38)*(1-ease((returnTime-.25)/.42))
+  const swing=flap('garage')
   if(swing>0)list.push([suvPanel,-3.09,-1.05,.14,1.12*swing])
-  if(t<9.41)swim(ids[5],0,t/9.41,1.5)
-  else if(t<12.42)walk(5,[[3.28,2.716,.294],[3.604,2.73,.265],chaise],9.41,12.42)
-  else list.push([pose(ids[5],'rest'),...chaise,0])
+  for(const {place,id,phase} of villaGuests){
+   if(beds.includes(place))list.push([pose(id,'rest'),...paths[place][0],0])
+   if(pools.includes(place)){
+    const theta=tau*phase,sign=place==='pool0'?1:-1
+    const px=1.33-Math.cos(theta)*sign*1.28,pz=paths[place][0][1]+Math.sin(theta)*.343
+    const yaw=Math.atan2(-Math.sin(theta)*sign*1.28,Math.cos(theta)*.343)
+    list.push([pose(id,'swim',Math.floor(time*7+id)%8),px,pz,.342,yaw])
+    mark(4,px,pz,.49)
+   }
+  }
+  if(m){
+   const [U,V]=stroll(list,m.who.id,m.path,sat((m.t-.55)/(m.span-1.1)))
+   house=Math.abs(U+1.29)<.57&&V<1.64
+  }
  }
  list.push([villaDoor,house?-.32:-1.29,.737,0,0])
 }
@@ -970,6 +1189,13 @@ function instances(){
  const list=[[staticMesh,0,0,0,0]]
  if(jp)teaScene(list);else villaScene(list)
  return list
+}
+// Vary the opening tableau without charging the time-based stop interval.
+if(motion&&Math.random()<.65){
+ const angle=yaw
+ for(let n=Math.floor(rand(15,400));n>0;n--)advance(.2)
+ yaw=angle;activeSeconds=0
+ for(const j of journeys)j.started=0
 }
 let gl=null,ctx=null,prog=null,uniforms={},buffers=new Map();
 try{gl=C.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power'});if(gl){const compile=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};prog=gl.createProgram();gl.attachShader(prog,compile(gl.VERTEX_SHADER,'attribute vec3 p,n,k;uniform vec2 cam,fit,shift,rot;uniform vec3 target;uniform float elev,level;varying vec3 col,world,base;void main(){vec3 a=vec3(p.x*rot.x-p.z*rot.y,p.y,p.x*rot.y+p.z*rot.x)+vec3(shift.x,elev,shift.y);vec3 nn=vec3(n.x*rot.x-n.z*rot.y,n.y,n.x*rot.y+n.z*rot.x);world=a;a-=target;float u=a.x*cam.x-a.z*cam.y,v=a.x*cam.y+a.z*cam.x;float sy=(a.y-1.35)*cos(level)-v*sin(level);float depth=v*cos(level)+(a.y-1.35)*sin(level);gl_Position=vec4(u*fit.x,sy*fit.y,-depth/35.,1.);base=k;col=k*(.58+.45*max(0.,dot(nn,normalize(vec3(-.45,.85,.65))))); }'));gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,`precision highp float;
