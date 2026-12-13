@@ -1157,3 +1157,6 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
   w.addEventListener('storage',e=>{if(e.key===key){p=read();apply();const s=d.querySelector('#vpPanel .vrt-compact-settings');if(s)s.outerHTML=html()}});
   if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })(window);
+
+/* Shared one-time page entry; existing chart replay and platform preferences stay unchanged. */
+(function(w,d){if(w.VRTPageEntrance||d.querySelector('script[data-vrt-page-entrance]'))return;var s=d.createElement('script');s.src='https://saintdou-weng.github.io/ac-admin/shared/vrt-page-entrance-v1.js?v=20261214.1';s.defer=true;s.setAttribute('data-vrt-page-entrance','1');(d.head||d.documentElement).appendChild(s)})(window,document);
