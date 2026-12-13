@@ -81,7 +81,7 @@ sh.innerHTML=`<style>
 const q=s=>sh.querySelector(s),ctrl=n=>q('[data-a="'+n+'"]');let C=q('canvas');q('strong').textContent=title;host.dataset.house=platform;C.setAttribute('aria-label',title);
 [['日景','Day','ថ្ងៃ'],['夕陽','Dusk','ល្ងាច'],['夜景','Night','យប់']].forEach((v,i)=>ctrl('light').options[i].textContent=T(...v));
 const key='psj_house_v1_'+platform;let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch(_){}
-let garden=false;let direction=saved.direction===-1?-1:1,lamps=saved.lamps!==false;let yaw=.48,pitch=.49,zoom=1,light=[0,1,2].includes(saved.light)?saved.light:0,motion=saved.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches,dead=false,visible=true,raf=0,last=0,time=2,W=1,H=1,scale=1,focus=-1,dirty=true,drag=new Map(),pinch=0;
+let garden=false;let direction=saved.direction===-1?-1:1,lamps=saved.lamps!==false;let yaw=.48,pitch=.49,zoom=1,light=[0,1,2].includes(saved.light)?saved.light:0,motion=saved.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches,dead=false,visible=true,raf=0,last=0,time=jp?2:3.76,W=1,H=1,scale=1,focus=-1,dirty=true,drag=new Map(),pinch=0;
 const rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255),minus=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{let l=Math.hypot(...a)||1;return a.map(v=>v/l)},dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 let mesh=[];function tri(a,b,c,k){mesh.push({a,b,c,n:unit(cross(minus(b,a),minus(c,a))),k:rgb(k)})}function quad(a,b,c,d,k){tri(a,b,c,k);tri(a,c,d,k)}
 function box(x,y,z,w,h,d,k){let p=[[-w/2,-h/2,-d/2],[w/2,-h/2,-d/2],[w/2,-h/2,d/2],[-w/2,-h/2,d/2],[-w/2,h/2,-d/2],[w/2,h/2,-d/2],[w/2,h/2,d/2],[-w/2,h/2,d/2]].map(a=>[a[0]+x,a[1]+y,a[2]+z]);for(let f of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]])quad(...f.map(i=>p[i]),k)}
@@ -326,6 +326,83 @@ function villa(){
  palm(5.46,.06,3.73);palm(-5.48,-.28,3.046)
 }
 if(jp)teaHouse();else villa()
+// Distance along four tangent straights and four quarter circles, starting at the front.
+const half=4.79, lane=jp?6.96:7.29
+function circuit(r){
+ const bend=r-half, quarter=half*2+bend*pi/2, length=quarter*4
+ function at(d){
+  let s=((d+half)%length+length)%length,j=Math.floor(s/quarter)%4
+  s%=quarter
+  const a=Math.max(0,s-half*2)/bend
+  let x=s<half*2?s-half:half+bend*Math.sin(a),z=half+bend*Math.cos(a)
+  for(let k=0;k<j;k++) [x,z]=[z,-x]
+  return [x,z,-pi/2*(j+1)-a]
+ }
+ return {at,length}
+}
+const ring=circuit(lane),walkway=circuit(6.61),cycleway=circuit(7.32)
+const sat=t=>Math.min(1,Math.max(0,t))
+const ease=t=>(t=sat(t),t*t*(3-2*t))
+// Constant travelling speed between matching acceleration and braking ramps.
+function cruise(t,r=.1){
+ t=sat(t)
+ if(t<r)return t*t/(2*r*(1-r))
+ if(t>1-r)return 1-cruise(1-t,r)
+ return (t-r/2)/(1-r)
+}
+function grounds(){
+ const edge=jp?8.12:8.68
+ box(0,-.344,0,edge*2,.52,edge*2,'253336')
+ box(0,-.097,0,edge*2+.016,.05,edge*2+.016,'ae9365')
+ box(0,-.048,0,2*edge,.064,edge*2,jp?'91a35c':'668852')
+ const count=192,portion=ring.length/count
+ for(let i=0;i<count;i++){
+  const [x,z,a]=ring.at(i*portion),[X,Z,A]=ring.at((i+1)*portion)
+  function strip(offset,w,h,k,fill=1){
+   const start=d=>[x-Math.cos(a)*d,.002+h,z-Math.sin(a)*d]
+   const end=d=>[X-Math.cos(A)*d,.002+h,Z-Math.sin(A)*d]
+   const far=d=>end(d).map((v,j)=>v*fill+start(d)[j]*(1-fill))
+   const l=offset-w/2,r=offset+w/2
+   const top=[start(l),start(r),far(r),far(l)]
+   quad(...top,k)
+   if(w>.1)for(let j of [1,3]){
+    let p=top[j],q=top[(j+1)%4]
+    quad(p,[p[0],-.02,p[2]],[q[0],-.02,q[2]],q,k)
+   }
+  }
+  if(jp){
+   strip(0,1.65+rnd()*.14,.039,pick(['bb8958','be8f60','bc8d60','bb8958']))
+   for(let side of [-1,1]){
+    strip(side*.82,.08+rnd()*.14,.045,pick(['996a40','ac7d50','b38251']))
+    for(let j=0;j<3;j++){
+     const off=side*(j===0?.94:rnd()*.84),v=rnd()*.061+.024
+     box(x-Math.cos(a)*off,.053,z-Math.sin(a)*off,v,.017,v*.75,pick(['907054','cfaa79','d4ab73','ab774d']))
+    }
+   }
+  }else{
+   strip(0,2.16,.063,'414953')
+   if(i%4===0&&!(x< -2.2&&x> -4.9&&z>6))strip(0,.046,.069,'e9daaa')
+   for(let n of [1,-1]){
+    if(n===-1&&x< -1.82&&x> -5.5&&z>5.97)continue
+    strip(n*.933,.044,.072,'ebe6d6')
+    strip(n*1.085,.121,.103,i%3?'adaeaa':'dedacf',.98)
+   }
+  }
+ }
+ for(let i=0;i<4;i++){
+  const x=(i%2?1:-1)*(edge-.56),z=(i>1?1:-1)*(edge-.56)
+  clump(x,z,.39)
+  if(jp)ell(x*.923,.13,z,.29,.25,.29,'879b51',7,4)
+  else footlamp(x*.914,z)
+ }
+ if(jp){
+  for(let j=0;j<3;j++)box(-.3,.055,5.97+j*.19,.964,.092,.179,'a49a85')
+ }else{
+  box(-3.704,.053,5.94,3.88,.091,1.491,'9b9b94')
+  for(let j=0;j<9;j++)box(-5.52+j*.45,.104,5.91,.43,.023,1.357,'bdbdb8')
+ }
+}
+grounds()
 const staticMesh=mesh
 const detail=jp?[2.78,-.39,3.12]:[2.31,-.62,3.52]
 const palette=jp?
@@ -392,11 +469,16 @@ function relax(id){
  }
 }
 function auto(){
- box(0,.264,0,1.21,.308,2.06,'9ba8ad');box(0,.468,-.082,1.051,.292,1.185,'294353')
+ box(0,.264,0,1.21,.308,2.06,'adbcc4');box(0,.425,-.851,1.171,.083,.325,'dce5ea');box(0,.25,1.039,.518,.146,.052,iron);box(0,.468,-.082,1.051,.292,1.185,'294353')
  box(0,.633,-.079,1.079,.065,1.075,'e8e6df')
  box(0,.388,.806,1.197,.098,.475,'e0e1db')
  for(let side of [-1,1]){
-  for(let z of [-.7,.703])ell(side*.59,.186,z,.105,.188,.19,'222832')
+  for(let z of [-.7,.703]){
+   ell(side*.59,.186,z,.105,.188,.19,'222832')
+   ell(side*.67,.186,z,.044,.104,.106,'c5ccd0')
+  }
+  box(side*.539,.53,-.02,.041,.225,.048,'b6c7cc')
+  box(side*.661,.417,.503,.14,.09,.103,'d2d8dd')
   box(side*.412,.297,1.04,.258,.1,.033,glow)
   box(side*.408,.311,-1.04,.24,.108,.036,'d94f30')
  }
@@ -412,6 +494,126 @@ const extras=jp?model(()=>ell(0,0,0,.05,.024,.076,'ffe1e6',5,3)):model(auto)
 const door=model(()=>{box(0,1.015,0,1.459,1.98,.065,paper);for(let i=-2;i<=2;i++)box(i*.293,1.015,.048,.036,2,.036,wood)})
 const koi=jp?model(()=>{ell(0,0,0,.067,.035,.171,'ec6c32');ell(0,.012,.052,.063,.035,.056,'fce3c2')}):null
 let socialTime=0,daylight=light===2?0:1
+// Separate walking and cycling lanes. Rider parks at the gate before using the stepping stones.
+function bike(frame,rider){
+ const tire='272c30',rim='dfdcd1',red='cb422b',a=frame*tau/12
+ for(let z of [-.403,.403]){
+  const pt=(angle,r)=>[0,.289+r*Math.sin(angle),z+r*Math.cos(angle)]
+  for(let j=0;j<18;j++){
+   let b=tau*j/18-a/4
+   stick(pt(b,.264),pt(b+tau/18,.264),.047,tire)
+   if(j%3===0)stick([0,.289,z],pt(b,.246),.015,rim)
+  }
+  stick([-.06,.289,z],[.06,.289,z],.049,iron)
+ }
+ const saddle=[0,.717,-.165],bar=[0,.716,.293],crank=[0,.31,0],rear=[0,.289,-.403]
+ for(let pair of [[rear,saddle],[saddle,crank],[crank,bar],[crank,rear],[saddle,bar]])stick(...pair,.053,red)
+ stick([0,.289,.403],[0,.846,.26],.047,iron)
+ stick([-.22,.85,.26],[.22,.85,.26],.045,iron)
+ box(0,.76,-.169,.153,.057,.216,tire)
+ box(0,.67,-.427,.184,.051,.247,'874627')
+ if(!rider){stick([0,.32,0],[.147,.014,.046],.034,iron);return}
+ const skin='e3a374',top='e17932',pants='2f3843'
+ stick([0,.826,-.17],[0,1.131,.01],.266,top)
+ ell(0,1.321,.069,.123,.157,.135,skin)
+ ell(0,1.427,.058,.162,.117,.177,'f4e5c2')
+ box(0,1.518,.067,.066,.042,.19,'b83826')
+ for(let s of [-1,1]){
+  const ankle=[s*.103,.31+s*Math.sin(a)*.132,s*Math.cos(a)*.132]
+  const knee=[s*.108,.556+s*Math.sin(a)*.096,.155+s*Math.cos(a)*.09]
+  stick([s*.084,.822,-.169],knee,.108,pants)
+  stick(knee,ankle,.081,pants)
+  stick(crank,ankle,.028,iron)
+  box(ankle[0],ankle[1],ankle[2]+.048,.096,.077,.18,ivory)
+  stick([s*.138,1.116,.009],[s*.209,.949,.099],.078,top)
+  stick([s*.209,.949,.099],[s*.194,.854,.27],.067,skin)
+ }
+}
+function localWalker(id,frame){
+ const top=id?'e17932':'356e9c',pants=id?'2f3843':'593e36',skin=id?'e3a374':'bd8062'
+ const a=frame*pi/4,hip=.525+.022*Math.abs(Math.sin(a))
+ cyl(0,hip+.162,0,.143,.369,top,.164)
+ ell(0,hip+.499,0,.126,.152,.126,skin)
+ ell(0,hip+.594,-.021,.139,.105,.139,id?'f4e5c2':'30201b')
+ if(id)box(0,hip+.674,.006,.061,.044,.184,'b83826')
+ else{
+  box(0,hip+.14,-.153,.247,.306,.144,'a36937')
+  box(0,hip+.19,-.23,.221,.046,.023,'eac585')
+  cyl(0,hip+.629,0,.201,.044,'c8974d')
+  cyl(0,hip+.68,0,.132,.092,'f5d082',.089)
+ }
+ for(let s of [-1,1]){
+  let z=s*.158*Math.sin(a),lift=Math.max(0,s*Math.cos(a))*.078
+  const knee=[s*.072,.294+lift,z*.47+.048]
+  stick([s*.072,hip,0],knee,.119,pants)
+  stick(knee,[s*.073,.073+lift,z],.091,pants)
+  box(s*.075,.049+lift,z+.038,.101,.088,.174,id?ivory:iron)
+  stick([s*.154,hip+.267,0],[s*.193,hip+.099,-z*.57],.092,top)
+  stick([s*.193,hip+.099,-z*.57],[s*.177,hip-.024,.074-z],.075,skin)
+ }
+}
+const riders=jp?Array.from({length:12},(_,i)=>model(()=>bike(i,true))):[]
+const parked=jp?model(()=>bike(0,false)):null
+const hikers=jp?[0,1].map(id=>Array.from({length:8},(_,p)=>model(()=>localWalker(id,p)))):[]
+let trailClock=light===2?59:45.5
+function outing(list){
+ const t=trailClock%60
+ const bikeStart=.78
+ let doorOpen=false
+ function visit(id,from,start,end,until,road,offset){
+  const riding=id===1, onPath=t>=start&&t<end
+  if(riding&&!onPath)list.push([parked,bikeStart,7.32,.064,-pi/2])
+  if(t<=from||t>=until)return
+  if(onPath){
+   const distance=road.length*(riding?2:1)*cruise((t-start)/(end-start),.035)
+   const [x,z,angle]=road.at(offset+distance)
+   const body=riding?riders[Math.floor(distance*12/2.073)%12]:hikers[0][Math.floor(distance*8/.824)%8]
+   list.push([body,x,z,.058,angle])
+   return
+  }
+  const returning=t>=end,f=returning?(until-t)/(until-end):(t-from)/(start-from)
+  const z=.414+f*((riding?7.32:6.61)-.414)
+  const x=-.31+(offset+.31)*ease((z-4.9)/2.32)
+  const height=.445-.349*ease((z-1.97)/.86)-.04*ease((z-6.06)/.42)
+  if(z<1.59)doorOpen=true
+  const angle=(returning?pi:0)-(riding?.47*ease((z-4.88)/.7):0)
+  list.push([hikers[id][Math.floor(z*8/.824)%8],x,z,height,angle])
+ }
+ visit(0,0,5,46.5,51,walkway,-.31)
+ visit(1,7,12,47.25,54,cycleway,bikeStart)
+ return doorOpen
+}
+// The car drives out and turns right onto the loop. It backs into the same garage.
+const turn=1.29,join=-3.75+turn, straight=lane-turn+1.68, approach=straight+turn*pi/2
+const leg=ring.length/2
+function travel(t){
+ const stage=(t%50+50)%50
+ let s,orbit
+ if(stage<4){s=approach*cruise(stage/4,.26);orbit=0}
+ else if(stage<12){s=approach+leg*cruise((stage-4)/8,.14);orbit=0}
+ else if(stage<22){s=approach+leg;orbit=pi*ease((stage-12)/10)}
+ else if(stage<30){s=approach+leg*(1+cruise((stage-22)/8,.14));orbit=pi}
+ else if(stage<40){s=approach+2*leg;orbit=pi*(1+ease((stage-30)/10))}
+ else if(stage<44){s=approach*(1-cruise((stage-40)/4,.26));orbit=tau}
+ else {s=0;orbit=tau}
+ const raised=Math.max(sat((46-stage)/2),sat((stage-47.5)/2.3))
+ let pos
+ if(s<straight)pos=[-3.75,-1.68+s,0]
+ else if(s<approach){
+  const a=(s-straight)/turn
+  pos=[join-turn*Math.cos(a),lane-turn+turn*Math.sin(a),-a]
+ }else pos=ring.at(join+s-approach)
+ return {pos,raised,orbit:orbit+Math.floor(t/50)*tau}
+}
+function traffic(list){
+ const {pos:[x,z,a],raised}=travel(time)
+ list.push([extras,x,z,.079+.064*(1-ease((z-5.95)/.81))*(1-ease((Math.abs(x+3.75)-1.57)/.99))*(ease((z+4)/1.4)),a])
+ // Pull the shutters up before the car reaches the entrance.
+ for(let j=0;j<15;j++){
+  let height=.217+.148*j+raised*2.193
+  if(height<2.42)list.push([shutter,-3.75,.642,height,0])
+ }
+}
 function instances(){
  const list=[[staticMesh,0,0,0,0]],stride=Math.floor(time*8)%8
  let doorTravel=0
@@ -430,20 +632,14 @@ function instances(){
    list.push([extras,-4.3+1.9*u+Math.sin(i*32+time)*.47,1.97+.88*Math.cos(i*2)+1.2*u,3.31*(1-u)+.19,i+time])
   }
   for(let i=0;i<3;i++){let a=time*.84+i*2.05;list.push([koi,-3.17+1.27*Math.sin(a),3.63+1.08*Math.cos(a),.116,a-pi/2])}
- }else{
-  const t=(time+3)%29
-  const drive=t<9?1:Math.max(0,1-(t-9)/6,(t-23)/6)
-  const dist=drive*drive*(3-2*drive)
-  const open=Math.min(1,Math.max(0,1-(t-14)/1.5,(t-20.5)/1.5))
-  list.push([extras,-3.75,-1.68+dist*5.711,.144,0])
-  for(let j=0;j<15;j++){let height=.217+.148*j+open*2.193;if(height<2.42)list.push([shutter,-3.75,.642,height,0])}
- }
+  if(outing(list))doorTravel=1
+ }else traffic(list)
  for(let i=0;i<3;i++){
   const f=Math.max(0,Math.min(1,daylight*1.6-i*.3))
   if(!f)continue
   const p=people[i][Math.floor(time*(i?2:5)+i*4)%8],back=light===2
   if(jp){
-   const path=[[0,.27,.445],[0,1.92,.445],[0,2.82,.095],[1.086,2.82,.2]]
+   const path=[[.315,.27,.445],[.315,1.92,.445],[.315,2.82,.095],[1.086,2.82,.2]]
    if(i<2){
     let x=i?3.97:1.87
     if(f===1)list.push([p,x,3.16,.297,i?pi/2:-pi/2])
@@ -509,7 +705,7 @@ void main(){
 }`));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);for(let k of ['target','cam','fit','shift','rot','elev','level','tint','lit','clock','ryokan'])uniforms[k]=gl.getUniformLocation(prog,k);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0)}}
 catch(e){gl=null;let nc=C.cloneNode();C.replaceWith(nc);C=nc}
 if(!gl)ctx=C.getContext('2d',{willReadFrequently:true});
-function draw(){if(!W||!H)return;scale=(garden?Math.min(W/(jp?5.8:8.65),H/(jp?4.6:5.8)):Math.min(W/17.75,H/Math.max(12.5,17.6*Math.sin(pitch)+4*Math.cos(pitch))))*zoom;let tint=[[1,1,1],[1,.83,.64],[.42,.54,.73]][light],list=instances();
+function draw(){if(!W||!H)return;scale=(garden?Math.min(W/(jp?5.8:8.65),H/(jp?4.6:5.8)):Math.min(W/(jp?23.42:25.01),H/Math.max(13.5,(jp?23.1:24.7)*Math.sin(pitch)+2.65*Math.cos(pitch))))*zoom;let tint=[[1,1,1],[1,.83,.64],[.42,.54,.73]][light],list=instances();
 if(gl){gl.uniform3fv(uniforms.target,garden?detail:[0,0,0]);gl.viewport(0,0,C.width,C.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform2f(uniforms.cam,Math.cos(yaw),Math.sin(yaw));gl.uniform2f(uniforms.fit,2*scale/W,2*scale/H);gl.uniform1f(uniforms.level,pitch);gl.uniform3fv(uniforms.tint,tint);gl.uniform1f(uniforms.clock,time);gl.uniform1f(uniforms.ryokan,jp?1:0);gl.uniform1f(uniforms.lit,light&&lamps?1:0);for(let [m,x,z,y,r] of list){let b=buffers.get(m);if(!b){let data=[];for(let f of m)for(let p of [f.a,f.b,f.c])data.push(...p,...f.n,...f.k);b={buf:gl.createBuffer(),n:data.length/9};gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);buffers.set(m,b)}gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);for(let [i,n] of ['p','n','k'].entries()){let loc=gl.getAttribLocation(prog,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,i*12)}gl.uniform2f(uniforms.shift,x,z);gl.uniform2f(uniforms.rot,Math.cos(r),Math.sin(r));gl.uniform1f(uniforms.elev,y);gl.drawArrays(gl.TRIANGLES,0,b.n)}}
 // Keep full depth occlusion on phones where WebGL is unavailable.
 // Rasterize directly into a capped colour/depth buffer instead of thousands of canvas paths.
@@ -554,10 +750,17 @@ else if(ctx){
 }
 dirty=false}
 function wake(){if(!dead&&visible&&!document.hidden&&!host.hidden&&host.isConnected&&!raf)raf=requestAnimationFrame(frame)}
-function frame(t){raf=0;if(dead||!host.isConnected||host.hidden||document.hidden||!visible){last=0;return}let step=gl?33:140;if(!last||t-last>=step||dirty){let dt=last?Math.min(.22,(t-last)/1000):0;last=t;if(motion&&!drag.size){time+=dt;if(light!==2&&daylight===1)socialTime+=dt;if(!garden)yaw+=dt*.092*direction;daylight=Math.max(0,Math.min(1,daylight+(light===2?-1:1)*dt/5))}draw()}if(motion&&!drag.size)wake()}
+function frame(t){raf=0;if(dead||!host.isConnected||host.hidden||document.hidden||!visible){last=0;return}let step=gl?33:140;if(!last||t-last>=step||dirty){let dt=last?Math.min(.22,(t-last)/1000):0;last=t;if(motion&&!drag.size){const prev=time;time+=dt;
+ if(light!==2&&daylight===1)socialTime+=dt
+ if(jp){
+  if(light!==2)trailClock+=dt
+  else if(trailClock%60<57)trailClock+=Math.min(57-trailClock%60,dt*2.8)
+ }
+ if(!garden)yaw+=direction*(jp?dt*.082:travel(time).orbit-travel(prev).orbit);
+ daylight=Math.max(0,Math.min(1,daylight+(light===2?-1:1)*dt/5))}draw()}if(motion&&!drag.size)wake()}
 function resize(){let b=C.getBoundingClientRect();if(!b.width||!b.height)return;W=b.width;H=b.height;let d=gl?Math.min(devicePixelRatio||1,1.5):Math.min(1.2,730/Math.max(W,H));C.width=Math.round(W*d);C.height=Math.round(H*d);dirty=true;wake()}
 function sync(){
- if(!motion)daylight=light===2?0:1;
+ if(!motion){daylight=light===2?0:1;if(jp&&light===2)trailClock=59;else if(jp&&trailClock===59)trailClock=45.5}
  ctrl('garden').textContent=garden?T('全景','Home','ទិដ្ឋភាព'):jp?T('茶席','Tea','តែ'):T('泳池','Pool','អាង');
  ctrl('garden').setAttribute('aria-pressed',String(garden));
  ctrl('direction').disabled=garden;ctrl('direction').style.opacity=garden?'.42':'1';
