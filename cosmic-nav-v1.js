@@ -68,11 +68,49 @@ sh.innerHTML=`<style>
 .tiny .bar+.bar{display:none}
 @container(max-width:350px){.bar strong{font-size:12px;flex:1 1 50px}.bar select,.bar button{padding:4px;min-width:31px}.links button{font-size:12px}}
 .shell.row{display:grid;grid-template-columns:minmax(0,1fr) auto}@container(min-width:580px){.view,.links{grid-column:1/-1}.bar+.bar{padding-top:6px}.bar{min-width:0}}
+.bar select[data-a=layout]{max-width:112px;width:99px;font-size:12px;color:var(--accent);padding:4px}
+@container(max-width:370px){
+ .bar+.bar{gap:3px;flex-wrap:nowrap;padding-inline:3px}
+ .bar+.bar button{min-width:30px;padding:4px}
+ .zoom{gap:3px}.zoom span{width:37px}
+ .bar select[data-a=layout]{width:84px;min-width:53px;flex-shrink:1}
+}
+@container(max-width:308px){
+ .bar+.bar button{min-width:26px;padding:3px}
+ .bar select[data-a=layout]{width:77px}
+ .zoom span{width:32px;font-size:10px}
+}
+.shell .view>.groups{position:absolute;inset:0;display:block;padding:0;border:0;pointer-events:none;background:transparent}
+.shell .view>.groups[hidden]{display:none}
+.shell .view>.groups button{
+ position:absolute;left:0;top:0;border-radius:10px;pointer-events:auto;
+ line-height:1.2;font-size:12px;min-height:33px;padding:4px 6px;white-space:normal;
+ background:color-mix(in srgb,var(--base) 89%,transparent);border:1px solid #ffffffa8;
+ color:white;box-shadow:0 2px 6px #0003;touch-action:manipulation;max-width:30%;
+}
+.shell .view>.groups button:is(:focus-visible,:hover){background:var(--surface);outline:2px solid var(--accent);z-index:3}
+.shell .view>.groups button:active{background:var(--accent);color:var(--base)}
+.view svg{position:absolute;inset:0;pointer-events:none;width:100%;height:100%;overflow:hidden}
+.view svg line,.view svg circle{stroke:var(--base);stroke-width:1.4;fill:var(--accent)}
+.view svg line{stroke-opacity:.8}
+.shell:not([data-place=pin]) .view svg{display:none}
+@container(min-width:600px){.shell .view>.groups button{min-height:38px;font-size:14px;padding:5px 12px}}
+@container(max-width:308px){.shell .view>.groups button{font-size:11px;padding:3px}}
+.tiny.row .bar+.bar{display:flex}
+@container(min-width:580px) and (max-width:700px){
+ .bar select[data-a=layout]{width:82px}
+ .bar strong{font-size:12px}
+ .bar button,.bar select{font-size:12px;padding-inline:4px;min-width:30px}
+ .zoom span{width:34px}
+}
+.tiny:not(.row) .bar+.bar{display:flex}
+.tiny:not(.row) .bar:first-child strong,.tiny:not(.row) [data-a=direction],.tiny:not(.row) .zoom{display:none}
+
 </style>
 
 <div class="shell ${jp?"hr":"erp"}">
 <div class="bar"><strong></strong><button data-a="garden"></button><select data-a="light"><option value="0"></option><option value="1"></option><option value="2"></option></select><button data-a="lamp">☀</button><button data-a="wide">⛶</button></div>
-<div class="bar"><button data-a="direction"></button><button data-a="motion"></button>
+<div class="bar"><select data-a="layout"></select><button data-a="direction"></button><button data-a="motion"></button>
 <div class="zoom"><button data-a="minus">−</button><span data-a="zoom">100%</span><button data-a="plus">＋</button><button data-a="reset">1:1</button></div></div>
 <div class="view" data-noswipe="1"><canvas data-noswipe="1"></canvas></div>
 <div class="links groups"></div>
@@ -81,7 +119,7 @@ sh.innerHTML=`<style>
 const q=s=>sh.querySelector(s),ctrl=n=>q('[data-a="'+n+'"]');let C=q('canvas');q('strong').textContent=title;host.dataset.house=platform;C.setAttribute('aria-label',title);
 [['日景','Day','ថ្ងៃ'],['夕陽','Dusk','ល្ងាច'],['夜景','Night','យប់']].forEach((v,i)=>ctrl('light').options[i].textContent=T(...v));
 const key='psj_house_v1_'+platform;let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch(_){}
-let garden=false;let direction=saved.direction===-1?-1:1,lamps=saved.lamps!==false;let yaw=.48,pitch=.49,zoom=1,light=[0,1,2].includes(saved.light)?saved.light:0,motion=saved.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches,dead=false,visible=true,raf=0,last=0,time=jp?2:3.76,W=1,H=1,scale=1,focus=-1,dirty=true,drag=new Map(),pinch=0;
+let garden=false;let direction=saved.direction===-1?-1:1,lamps=saved.lamps!==false;let yaw=.48,pitch=.49,zoom=1,light=[0,1,2].includes(saved.light)?saved.light:0,motion=saved.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches,dead=false,visible=true,raf=0,last=0,time=jp?.4:.12,W=1,H=1,scale=1,focus=-1,dirty=true,drag=new Map(),pinch=0;
 const rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255),minus=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{let l=Math.hypot(...a)||1;return a.map(v=>v/l)},dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 let mesh=[];function tri(a,b,c,k){mesh.push({a,b,c,n:unit(cross(minus(b,a),minus(c,a))),k:rgb(k)})}function quad(a,b,c,d,k){tri(a,b,c,k);tri(a,c,d,k)}
 function box(x,y,z,w,h,d,k){let p=[[-w/2,-h/2,-d/2],[w/2,-h/2,-d/2],[w/2,-h/2,d/2],[-w/2,-h/2,d/2],[-w/2,h/2,-d/2],[w/2,h/2,-d/2],[w/2,h/2,d/2],[-w/2,h/2,d/2]].map(a=>[a[0]+x,a[1]+y,a[2]+z]);for(let f of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]])quad(...f.map(i=>p[i]),k)}
@@ -327,7 +365,7 @@ function villa(){
 }
 if(jp)teaHouse();else villa()
 // Distance along four tangent straights and four quarter circles, starting at the front.
-const half=4.79, lane=jp?6.96:7.29
+const half=4.79, lane=jp?7.07:7.29
 function circuit(r){
  const bend=r-half, quarter=half*2+bend*pi/2, length=quarter*4
  function at(d){
@@ -340,7 +378,7 @@ function circuit(r){
  }
  return {at,length}
 }
-const ring=circuit(lane),walkway=circuit(6.61),cycleway=circuit(7.32)
+const ring=circuit(lane)
 const sat=t=>Math.min(1,Math.max(0,t))
 const ease=t=>(t=sat(t),t*t*(3-2*t))
 // Constant travelling speed between matching acceleration and braking ramps.
@@ -351,7 +389,7 @@ function cruise(t,r=.1){
  return (t-r/2)/(1-r)
 }
 function grounds(){
- const edge=jp?8.12:8.68
+ const edge=jp?8.62:8.68
  box(0,-.344,0,edge*2,.52,edge*2,'253336')
  box(0,-.097,0,edge*2+.016,.05,edge*2+.016,'ae9365')
  box(0,-.048,0,2*edge,.064,edge*2,jp?'91a35c':'668852')
@@ -371,11 +409,11 @@ function grounds(){
    }
   }
   if(jp){
-   strip(0,1.65+rnd()*.14,.039,pick(['bb8958','be8f60','bc8d60','bb8958']))
+   strip(0,1.91+rnd()*.14,.039,pick(['bb8958','be8f60','bc8d60','bb8958']))
    for(let side of [-1,1]){
-    strip(side*.82,.08+rnd()*.14,.045,pick(['996a40','ac7d50','b38251']))
+    strip(side*.96,.08+rnd()*.14,.045,pick(['996a40','ac7d50','b38251']))
     for(let j=0;j<3;j++){
-     const off=side*(j===0?.94:rnd()*.84),v=rnd()*.061+.024
+     const off=side*(j===0?1.06:rnd()*.94),v=rnd()*.061+.024
      box(x-Math.cos(a)*off,.053,z-Math.sin(a)*off,v,.017,v*.75,pick(['907054','cfaa79','d4ab73','ab774d']))
     }
    }
@@ -404,17 +442,18 @@ function grounds(){
 }
 grounds()
 const staticMesh=mesh
-const detail=jp?[2.78,-.39,3.12]:[2.31,-.62,3.52]
+const detail=jp?[1.12,-.49,4.16]:[.62,-.71,4.03]
 const palette=jp?
  [['883951','f3bb90','2c2023','edb058'],['36455e','d7a174','bcb0a3','a39c87'],['33716e','e5a57c','211e1d','edd5ae']]:
  [['226b80','c28560','2f211e','e8802c'],['ea6644','eeae83','763b26','f5dc9d'],['efe4cc','9e6249','211a1a','265978']]
+palette.push(['e68b34','dc986a','4d2d24','543442'],['416ec1','edb883','231a2a','eff2eb'],['70ae52','986340','251f1d','333e39'])
 function head(id,h,z=0){
  const [shirt,skin,hair,trim]=palette[id]
  ell(0,h,z,.135,.163,.138,skin)
  ell(0,h+.086,z-.024,.145,.116,.14,hair)
  if(jp&&id!==1)ell(0,h+.203,z-.069,.082,.083,.086,hair)
- if(!jp&&id===1){cyl(0,h+.12,z,.223,.044,'e7c389');cyl(0,h+.172,z,.128,.076,'e0b264',.11)}
- if(!jp&&id===0)cyl(0,h+.078,z,.148,.106,'205ca5',.132)
+ if(!jp&&id===1&&z<0){cyl(0,h+.12,z,.223,.044,'e7c389');cyl(0,h+.172,z,.128,.076,'e0b264',.11)}
+ if(!jp&&z>0)cyl(0,h+.078,z,.148,.106,shirt,.132)
  if(!jp&&id!==2)box(0,h+.023,z+.134,.215,.05,.022,iron)
  else for(let s of [-1,1])ell(s*.048,h+.006,z+.128,.014,.017,.016,'342d29',5,3)
 }
@@ -445,16 +484,16 @@ function upright(id,frame,seated=false){
   }
  }
 }
-function swimmer(p){
+function swimmer(p,id){
  const a=tau*p/8
- ell(0,.012,0,.182,.118,.406,'246985')
- head(0,.065,.338)
+ ell(0,.012,0,.182,.118,.406,palette[id][0])
+ head(id,.065,.338)
  for(let s of [-1,1]){
   const h=a+(s>0?pi:0)
   const elbow=[s*.274,.067+.15*Math.cos(h),.147+.227*Math.sin(h)]
-  stick([s*.134,.039,.17],elbow,.093,palette[0][1])
-  stick(elbow,[s*.189,.046+.189*Math.cos(h),.155+.46*Math.sin(h)],.084,palette[0][1])
-  stick([s*.079,0,-.245],[s*.083,.006+.067*Math.sin(h),-.67],.116,palette[0][1])
+  stick([s*.134,.039,.17],elbow,.093,palette[id][1])
+  stick(elbow,[s*.189,.046+.189*Math.cos(h),.155+.46*Math.sin(h)],.084,palette[id][1])
+  stick([s*.079,0,-.245],[s*.083,.006+.067*Math.sin(h),-.67],.116,palette[id][1])
   for(let j=0;j<3;j++)ell(s*(.215+.076*j),.023+.026*Math.abs(Math.cos(h)),j*.18-.45,.052,.021,.082,'b4eff8',6,3)
  }
 }
@@ -483,18 +522,97 @@ function auto(){
   box(side*.408,.311,-1.04,.24,.108,.036,'d94f30')
  }
 }
-const people=palette.map((_,id)=>Array.from({length:8},(_,p)=>model(()=>{
- if(id===2)upright(id,p)
- else if(jp)upright(id,p,true)
- else if(!id)swimmer(p)
- else relax(id)
-})))
-const walking=palette.slice(0,2).map((_,id)=>Array.from({length:8},(_,p)=>model(()=>upright(id,p))))
-const extras=jp?model(()=>ell(0,0,0,.05,.024,.076,'ffe1e6',5,3)):model(auto)
-const door=model(()=>{box(0,1.015,0,1.459,1.98,.065,paper);for(let i=-2;i<=2;i++)box(i*.293,1.015,.048,.036,2,.036,wood)})
+// Build only poses actually shown. Separate vehicles from their passengers.
+const poseCache=new Map()
+function pose(id,action,n=0){
+ const key=id+'/'+action+'/'+n
+ if(!poseCache.has(key)){
+  // Discard stale meshes and their GPU buffers as groups change jobs.
+  if(poseCache.size>=86){
+   const first=poseCache.keys().next().value,old=poseCache.get(first)
+   if(gl&&buffers.has(old)){gl.deleteBuffer(buffers.get(old).buf);buffers.delete(old)}
+   poseCache.delete(first)
+  }
+  poseCache.set(key,model(()=>{
+  if(action==='swim')swimmer(n,id)
+  else if(action==='rest')relax(id)
+  else if(action==='ride')riding(id,n)
+  else if(action==='drive'){
+   cyl(0,.647,0,.138,.319,palette[id][0],.157)
+   head(id,.942)
+   for(let s of [-1,1])stick([.15*s,.745,0],[.154*s,.624,.275],.078,palette[id][1])
+  }else upright(id,n,action==='tea')
+  }))
+ }
+ const current=poseCache.get(key)
+ poseCache.delete(key);poseCache.set(key,current)
+ return current
+}
+const petal=jp?model(()=>ell(0,0,0,.05,.024,.076,'ffe1e6',5,3)):null
+const door=jp?model(()=>{box(0,1.015,0,1.459,1.98,.065,paper);for(let i=-2;i<=2;i++)box(i*.293,1.015,.048,.036,2,.036,wood)}):null
 const koi=jp?model(()=>{ell(0,0,0,.067,.035,.171,'ec6c32');ell(0,.012,.052,.063,.035,.056,'fce3c2')}):null
-let socialTime=0,daylight=light===2?0:1
-// Separate walking and cycling lanes. Rider parks at the gate before using the stepping stones.
+// Waypoints use world x, z and foot elevation. Follow arc distance at a steady pace.
+function along(path,u){
+ const lengths=path.slice(1).map(([x,z],i)=>Math.hypot(x-path[i][0],z-path[i][1]))
+ const distance=Math.min(1,Math.max(0,u))*lengths.reduce((a,b)=>a+b,0)
+ let j=0,left=distance
+ while(j+1<lengths.length&&left>lengths[j])left-=lengths[j++]
+ const [x,z,y=0]=path[j],[X,Z,Y=0]=path[j+1],k=left/(lengths[j]||1)
+ return [x+(X-x)*k,z+(Z-z)*k,y+(Y-y)*k,Math.atan2(x-X,Z-z),distance]
+}
+let pins=[]
+function mark(n,x,z,y){pins[n]=[x,y,z]}
+
+let daylight=light===2?0:1
+// Each round passes real identities into their next roles.
+function roster(round,map){
+ let ids=[0,1,2,3,4,5]
+ for(let r=0;r<round%6;r++)ids=map.map(j=>ids[j])
+ return ids
+}
+function stroll(list,id,path,u){
+ const [x,z,y,a,d]=along(path,u)
+ list.push([pose(id,'walk',Math.floor(d*8/.85)%8),x,z,y,a])
+ return [x,z]
+}
+function riding(id,frame){
+ const motor=frame===12,a=motor?0:-frame*tau/12
+ const [top,skin,,pants]=palette[id]
+ stick([0,.826,-.17],[0,1.131,.01],.266,top)
+ head(id,1.31,.068)
+ ell(0,1.421,.048,.172,.121,.187,motor?'23354b':'f4e5c2')
+ box(0,1.513,.067,.069,.047,.219,top)
+ if(motor)box(0,1.339,.195,.265,.092,.044,'8bb3c8')
+ for(let s of [-1,1]){
+  const ankle=motor?[s*.158,.327,.028]:[s*.103,.31+s*Math.sin(a)*.132,s*Math.cos(a)*.132]
+  const knee=motor?[s*.158,.565,.167]:[s*.108,.556+s*Math.sin(a)*.096,.155+s*Math.cos(a)*.09]
+  stick([s*.084,.822,-.169],knee,.108,pants)
+  stick(knee,ankle,.081,pants)
+  if(!motor)stick([0,.31,0],ankle,.028,iron)
+  box(ankle[0],ankle[1],ankle[2]+.048,.096,.077,.18,ivory)
+  stick([s*.138,1.116,.009],[s*.209,.949,.099],.078,top)
+  stick([s*.209,.949,.099],[s*.194,.854,.27],.067,skin)
+ }
+}
+function scooter(){
+ for(let z of [-.444,.444]){
+  const tyre=(a,r)=>[0,.264+r*Math.sin(a),z+r*Math.cos(a)]
+  for(let i=0;i<16;i++)stick(tyre(i*pi/8,.202),tyre((i+1)*pi/8,.202),.118,'252931')
+  ell(0,.264,z,.063,.158,.158,'b2bdc4')
+  stick([0,.264,z],[0,.538,z*.78],.073,iron)
+ }
+ ell(0,.53,-.265,.191,.213,.418,'147a80')
+ box(0,.71,-.232,.248,.103,.495,'4e3028')
+ box(0,.327,.031,.32,.092,.655,iron)
+ stick([0,.383,.404],[0,.864,.264],.25,'15848c')
+ stick([-.236,.858,.26],[.236,.858,.26],.048,iron)
+ ell(0,.863,.38,.112,.108,.099,glow)
+ box(0,.534,-.674,.141,.09,.068,'c94628')
+ for(let s of [-1,1]){
+  stick([.18*s,.84,.266],[.213*s,1.015,.314],.026,iron)
+  ell(.213*s,1.015,.314,.067,.044,.029,'cbdad9')
+ }
+}
 function bike(frame,rider){
  const tire='272c30',rim='dfdcd1',red='cb422b',a=frame*tau/12
  for(let z of [-.403,.403]){
@@ -513,165 +631,177 @@ function bike(frame,rider){
  box(0,.76,-.169,.153,.057,.216,tire)
  box(0,.67,-.427,.184,.051,.247,'874627')
  if(!rider){stick([0,.32,0],[.147,.014,.046],.034,iron);return}
- const skin='e3a374',top='e17932',pants='2f3843'
- stick([0,.826,-.17],[0,1.131,.01],.266,top)
- ell(0,1.321,.069,.123,.157,.135,skin)
- ell(0,1.427,.058,.162,.117,.177,'f4e5c2')
- box(0,1.518,.067,.066,.042,.19,'b83826')
- for(let s of [-1,1]){
-  const ankle=[s*.103,.31+s*Math.sin(a)*.132,s*Math.cos(a)*.132]
-  const knee=[s*.108,.556+s*Math.sin(a)*.096,.155+s*Math.cos(a)*.09]
-  stick([s*.084,.822,-.169],knee,.108,pants)
-  stick(knee,ankle,.081,pants)
-  stick(crank,ankle,.028,iron)
-  box(ankle[0],ankle[1],ankle[2]+.048,.096,.077,.18,ivory)
-  stick([s*.138,1.116,.009],[s*.209,.949,.099],.078,top)
-  stick([s*.209,.949,.099],[s*.194,.854,.27],.067,skin)
- }
 }
-function localWalker(id,frame){
- const top=id?'e17932':'356e9c',pants=id?'2f3843':'593e36',skin=id?'e3a374':'bd8062'
- const a=frame*pi/4,hip=.525+.022*Math.abs(Math.sin(a))
- cyl(0,hip+.162,0,.143,.369,top,.164)
- ell(0,hip+.499,0,.126,.152,.126,skin)
- ell(0,hip+.594,-.021,.139,.105,.139,id?'f4e5c2':'30201b')
- if(id)box(0,hip+.674,.006,.061,.044,.184,'b83826')
- else{
-  box(0,hip+.14,-.153,.247,.306,.144,'a36937')
-  box(0,hip+.19,-.23,.221,.046,.023,'eac585')
-  cyl(0,hip+.629,0,.201,.044,'c8974d')
-  cyl(0,hip+.68,0,.132,.092,'f5d082',.089)
- }
- for(let s of [-1,1]){
-  let z=s*.158*Math.sin(a),lift=Math.max(0,s*Math.cos(a))*.078
-  const knee=[s*.072,.294+lift,z*.47+.048]
-  stick([s*.072,hip,0],knee,.119,pants)
-  stick(knee,[s*.073,.073+lift,z],.091,pants)
-  box(s*.075,.049+lift,z+.038,.101,.088,.174,id?ivory:iron)
-  stick([s*.154,hip+.267,0],[s*.193,hip+.099,-z*.57],.092,top)
-  stick([s*.193,hip+.099,-z*.57],[s*.177,hip-.024,.074-z],.075,skin)
- }
-}
-const riders=jp?Array.from({length:12},(_,i)=>model(()=>bike(i,true))):[]
+const bikes=jp?Array.from({length:12},(_,i)=>model(()=>bike(i,true))):[]
 const parked=jp?model(()=>bike(0,false)):null
-const hikers=jp?[0,1].map(id=>Array.from({length:8},(_,p)=>model(()=>localWalker(id,p)))):[]
-let trailClock=light===2?59:45.5
-function outing(list){
- const t=trailClock%60
- const bikeStart=.78
- let doorOpen=false
- function visit(id,from,start,end,until,road,offset){
-  const riding=id===1, onPath=t>=start&&t<end
-  if(riding&&!onPath)list.push([parked,bikeStart,7.32,.064,-pi/2])
-  if(t<=from||t>=until)return
-  if(onPath){
-   const distance=road.length*(riding?2:1)*cruise((t-start)/(end-start),.035)
-   const [x,z,angle]=road.at(offset+distance)
-   const body=riding?riders[Math.floor(distance*12/2.073)%12]:hikers[0][Math.floor(distance*8/.824)%8]
-   list.push([body,x,z,.058,angle])
-   return
-  }
-  const returning=t>=end,f=returning?(until-t)/(until-end):(t-from)/(start-from)
-  const z=.414+f*((riding?7.32:6.61)-.414)
-  const x=-.31+(offset+.31)*ease((z-4.9)/2.32)
-  const height=.445-.349*ease((z-1.97)/.86)-.04*ease((z-6.06)/.42)
-  if(z<1.59)doorOpen=true
-  const angle=(returning?pi:0)-(riding?.47*ease((z-4.88)/.7):0)
-  list.push([hikers[id][Math.floor(z*8/.824)%8],x,z,height,angle])
+const moto=jp?model(scooter):null
+const inner=circuit(6.44),middle=circuit(7.055),outer=circuit(7.72)
+function orbitHR(t){return tau*(Math.floor(t/60)+ease((t%60-14)/44))}
+function teaScene(list){
+ for(let i=0;i<16;i++){
+  let u=(time*.193+i*.739)%1
+  list.push([petal,-4.3+1.9*u+Math.sin(i*32+time)*.47,1.97+.88*Math.cos(i*2)+1.2*u,3.31*(1-u)+.19,i+time])
  }
- visit(0,0,5,46.5,51,walkway,-.31)
- visit(1,7,12,47.25,54,cycleway,bikeStart)
- return doorOpen
-}
-// The car drives out and turns right onto the loop. It backs into the same garage.
-const turn=1.29,join=-3.75+turn, straight=lane-turn+1.68, approach=straight+turn*pi/2
-const leg=ring.length/2
-function travel(t){
- const stage=(t%50+50)%50
- let s,orbit
- if(stage<4){s=approach*cruise(stage/4,.26);orbit=0}
- else if(stage<12){s=approach+leg*cruise((stage-4)/8,.14);orbit=0}
- else if(stage<22){s=approach+leg;orbit=pi*ease((stage-12)/10)}
- else if(stage<30){s=approach+leg*(1+cruise((stage-22)/8,.14));orbit=pi}
- else if(stage<40){s=approach+2*leg;orbit=pi*(1+ease((stage-30)/10))}
- else if(stage<44){s=approach*(1-cruise((stage-40)/4,.26));orbit=tau}
- else {s=0;orbit=tau}
- const raised=Math.max(sat((46-stage)/2),sat((stage-47.5)/2.3))
- let pos
- if(s<straight)pos=[-3.75,-1.68+s,0]
- else if(s<approach){
-  const a=(s-straight)/turn
-  pos=[join-turn*Math.cos(a),lane-turn+turn*Math.sin(a),-a]
- }else pos=ring.at(join+s-approach)
- return {pos,raised,orbit:orbit+Math.floor(t/50)*tau}
-}
-function traffic(list){
- const {pos:[x,z,a],raised}=travel(time)
- list.push([extras,x,z,.079+.064*(1-ease((z-5.95)/.81))*(1-ease((Math.abs(x+3.75)-1.57)/.99))*(ease((z+4)/1.4)),a])
- // Pull the shutters up before the car reaches the entrance.
- for(let j=0;j<15;j++){
-  let height=.217+.148*j+raised*2.193
-  if(height<2.42)list.push([shutter,-3.75,.642,height,0])
+ for(let i=0;i<3;i++){let a=time*.84+i*2.05;list.push([koi,-3.17+1.27*Math.sin(a),3.63+1.08*Math.cos(a),.116,a-pi/2])}
+ const cycle=60,r=Math.floor(time/cycle),t=time-cycle*r
+ const ids=roster(r,[4,5,0,1,3,2])
+ let opening=false
+ const entry=[[.26,.28,.445],[.26,1.93,.445],[.26,2.79,.096]]
+ const porch=[[-.25,.28,.445],[-.25,1.93,.445],[-.26,2.79,.096],[-.56,4.83,.096],[-.32,5.86,.096]]
+ const spots=[[1.87,3.16,.297],[3.97,3.16,.297]]
+ const path=(id,points,f)=>{
+  const [x,z]=stroll(list,id,points,f)
+  if(z<1.8&&x<.8)opening=true
  }
-}
-function instances(){
- const list=[[staticMesh,0,0,0,0]],stride=Math.floor(time*8)%8
- let doorTravel=0
- function walk(id,path,t,back){
-  const distances=path.slice(1).map(([x,z],i)=>Math.hypot(x-path[i][0],z-path[i][1]))
-  let left=distances.reduce((sum,v)=>sum+v,0)*Math.max(0,Math.min(1,t)),i=0
-  while(i<distances.length-1&&left>distances[i])left-=distances[i++]
-  const [x,z,y]=path[i],[X,Z,Y]=path[i+1],k=left/distances[i]
-  if(!i&&k<.85)doorTravel=1
-  const angle=Math.atan2(x-X,Z-z)+(back?pi:0)
-  list.push([(id===2?people:walking)[id][stride],x+(X-x)*k,z+(Z-z)*k,y+(Y-y)*k,angle])
- }
- if(jp){
-  for(let i=0;i<16;i++){
-   let u=(time*.193+i*.739)%1
-   list.push([extras,-4.3+1.9*u+Math.sin(i*32+time)*.47,1.97+.88*Math.cos(i*2)+1.2*u,3.31*(1-u)+.19,i+time])
-  }
-  for(let i=0;i<3;i++){let a=time*.84+i*2.05;list.push([koi,-3.17+1.27*Math.sin(a),3.63+1.08*Math.cos(a),.116,a-pi/2])}
-  if(outing(list))doorTravel=1
- }else traffic(list)
- for(let i=0;i<3;i++){
-  const f=Math.max(0,Math.min(1,daylight*1.6-i*.3))
-  if(!f)continue
-  const p=people[i][Math.floor(time*(i?2:5)+i*4)%8],back=light===2
-  if(jp){
-   const path=[[.315,.27,.445],[.315,1.92,.445],[.315,2.82,.095],[1.086,2.82,.2]]
-   if(i<2){
-    let x=i?3.97:1.87
-    if(f===1)list.push([p,x,3.16,.297,i?pi/2:-pi/2])
-    else walk(i,[...path,[1.21,2.042,.198],[x,2.042,.198],[x,3.16,.298]],f,back)
-   }else{
-    const t=(socialTime+7)%22,progress=Math.max(0,Math.min(1,t/6,(18-t)/6))
-    if(progress)walk(i,[...path,[1.21,4.21,.198],[3,4.21,.198]],progress*f,back||t>12)
-   }
+ function lap(kind,road,start,finish,loops,offset,oldId,nextId){
+  const out=t>=start,rolling=out||t<finish
+  const u=(t+(out?0:cycle)-start)/(cycle+finish-start)
+  const distance=road.length*loops*cruise(u,.025)
+  const [x,z,a]=road.at(offset+distance)
+  const id=out?nextId:oldId
+  if(kind===0){
+   if(rolling)list.push([pose(id,'walk',Math.floor(distance*8/.85)%8),x,z,.05,a])
   }else{
-   const path=[[-1.3,.812,.135],[-1.3,1.358,.137]]
-   if(!i){
-    const t=(socialTime+2.15)%10
-    let x=.057+2.59*(1-Math.cos(t*pi/5))*.5,z=3.52-.631*Math.sin(t*pi/5)
-    let a=Math.atan2(-1.29*Math.sin(t*pi/5),-.631*Math.cos(t*pi/5))
-    if(f===1)list.push([p,x,z,.334,a])
-    else if(f>.61){let k=(f-.61)/.39;list.push([p,.095+(x-.095)*k,1.99+(z-1.99)*k,.34,back?pi:0])}
-    else walk(i,[...path,[.1,1.43,.267],[.1,1.77,.33]],f/.61,back)
-   }else if(i===1){
-    if(f===1)list.push([p,3.99,3.45,.551,0])
-    else walk(1,[...path,[3.521,1.36,.264],[3.523,3.49,.26],[3.99,3.49,.554]],f,back)
-   }else{
-    const t=(socialTime+8)%26,progress=Math.max(0,Math.min(1,t/8,(22-t)/8))
-    if(progress)walk(i,[...path,[5.616,1.355,.269],[5.616,4.42,.264]],progress*f,back||t>14)
-   }
+   let n=Math.floor(distance*12/2.073)%12
+   list.push([kind===2?moto:rolling?bikes[n]:parked,x,z,.05,a])
+   if(rolling)list.push([pose(id,'ride',kind===2?12:n),x,z,.05,a])
   }
+  if(rolling||kind)mark(4+kind,x,z,1.45)
  }
- if(jp)list.push([door,doorTravel?1.398:0,.431,.447,0])
- else list.push([villaDoor,doorTravel?-.32:-1.29,.737,0,0])
- return list
+ pins=[[0,5.9,-2.1],[-3.22,.82,3.8],[3,1,3.16],[0,1.42,.45],[-.3,1,5.4],[.87,1.4,7],[-1.8,1.4,7.72]]
+ if(daylight>0){
+  lap(0,inner,7.2,4.7,2,-.3,ids[0],ids[4])
+  lap(1,middle,12,6,3,.87,ids[1],ids[5])
+  lap(2,outer,11,2,4,-1.87,ids[4],ids[3])
+  const sip=(id,i)=>list.push([pose(id,'tea',Math.floor(time*2+id)%8),...spots[i],i?pi/2:-pi/2])
+  if(t<.85)sip(ids[2],0)
+  else if(t<5.1)path(ids[2],[spots[0],[1.41,2.81,.19],...entry.slice().reverse()],(t-.85)/4.25)
+  if(t<2.35)sip(ids[3],1)
+  else if(t<11)path(ids[3],[spots[1],[3.97,4.33,.196],[.98,4.33,.19],[-.28,4.77,.094],[-.74,5.62,.095],[-1.87,7.72,.05]],(t-2.35)/8.65)
+  if(t>=2&&t<7.2)path(ids[4],[[-1.87,7.72,.05],[-1.87,6.21,.05],[-1.13,6.19,.05],[-.3,6.44,.05]],(t-2)/5.2)
+  if(t>=5.35&&t<12)path(ids[5],[...porch,[.87,7.055,.05]],(t-5.35)/6.65)
+  for(let i=0;i<2;i++){
+   const start=i?6:4.7,end=i?13.6:9.45
+   if(t>=end)sip(ids[i],i)
+   else if(t>=start)path(ids[i],i?[[.87,7.055,.05],[.4,5.81,.095],[.39,4.51,.095],[1.12,4.46,.196],[3.97,4.46,.196],spots[i]]:
+    [[-.3,6.44,.05],[-.3,5.75,.095],[-.22,4.75,.095],[.139,3.11,.095],[1.18,2.82,.2],spots[i]],(t-start)/(end-start))
+  }
+ }else list.push([moto,-1.87,7.72,.05,-pi/2],[parked,.87,7.055,.05,-pi/2])
+ list.push([door,opening?1.398:0,.431,.447,0])
 }
+// The open car and garage SUV share one lane. Dispatch them half a lap apart.
+const compact=jp?null:model(()=>{
+ box(0,.265,0,1.12,.323,1.914,'bb3b30')
+ box(0,.444,.688,1.119,.093,.567,'e85538')
+ box(0,.434,-.747,1.12,.091,.415,'df5037')
+ box(0,.473,.414,1.06,.105,.06,iron)
+ box(0,.635,.419,1.017,.213,.046,'7aa7b1')
+ for(let s of [-1,1]){
+  for(let z of [-.636,.622]){
+   ell(s*.539,.174,z,.104,.17,.176,'242733')
+   ell(s*.617,.174,z,.043,.097,.097,'bac7ce')
+  }
+  box(s*.527,.454,-.05,.055,.139,.944,'ed593c')
+  box(s*.251,.567,-.318,.378,.357,.118,'633a2a')
+  box(s*.36,.307,.969,.257,.114,.029,glow)
+  box(s*.36,.307,-.969,.247,.079,.029,'ff7b55')
+ }
+ box(0,.259,.969,.362,.116,.029,iron)
+})
+const suv=jp?null:model(()=>{
+ auto()
+ box(0,.49,-.184,1.306,.29,1.83,'e6e4db')
+ box(0,.745,-.197,1.199,.336,1.59,'314553')
+ box(0,.932,-.196,1.246,.087,1.682,'faf6ec')
+ for(let s of [-1,1]){
+  for(let z of [-.928,-.223,.527])box(s*.602,.74,z,.039,.35,.064,'deddd9')
+  box(s*.41,1.012,-.18,.058,.091,1.411,iron)
+  box(s*.394,.309,-1.114,.26,.131,.048,'e64836')
+ }
+})
 const shutter=jp?null:model(()=>box(0,0,0,3.064,.137,.062,'9a6039'))
 const villaDoor=jp?null:model(()=>{box(0,1.27,0,1.03,2.19,.08,'a76f46');box(.36,1.21,.06,.045,.611,.049,'d6cfb7')})
+const doorPanel=jp?null:model(()=>box(0,.424,-.372,.055,.259,.744,'d44c34'))
+const suvPanel=jp?null:model(()=>{box(0,.449,-.382,.076,.441,.758,'dddcd5');box(0,.762,-.382,.071,.306,.758,'39505e')})
+const turn=1.29,join=-3.75+turn,straight=lane-turn+1.68,approach=straight+turn*pi/2
+function lanePose(d){
+ if(d<straight)return [-3.75,-1.68+d,0]
+ if(d>=approach)return ring.at(join+d-approach)
+ const a=(d-straight)/turn
+ return [join-turn*Math.cos(a),lane-turn+turn*Math.sin(a),-a]
+}
+function orbit(t){
+ const r=Math.floor(t/54),s=t-r*54
+ return tau*r+pi*(ease((s-14)/9)+ease((s-29)/10))
+}
+function villaScene(list){
+ const r=Math.floor(time/54),t=time-54*r,ids=roster(r,[2,3,4,5,1,0]),day=daylight>0
+ const n=r%2?3:2,progress=cruise((t-10)/44,.046)
+ const stop=-.99
+ const [x,z,a]=ring.at(stop+ring.length*n*progress)
+ const c=Math.cos(a),s=Math.sin(a)
+ const lift=ease((t-11.4)/1.6)*(1-ease((t-38.5)/1.65))
+ const d=t<18?approach*cruise((t-14)/4,.24):t<33?approach+ring.length*cruise((t-18)/15,.092):approach*(1-cruise((t-33)/4,.24))
+ const [X,Z,A]=lanePose(d)
+ const h=.071+.064*(1-ease((Z-5.95)/.82))*(1-ease((Math.abs(X+3.75)-1.57)/.99))*ease((Z+4)/1.4)
+ list.push([compact,x,z,.073,a],[suv,X,Z,h,A])
+ pins=[[1,5.33,-2],[-1.28,1.84,.75],[x,1.1,z],[X,1.25,Z],[.84,.51,3.57],[4.62,1.39,3.72],[3.73,3.7,.6]]
+ for(let j=0;j<15;j++){
+  const height=.217+.148*j+lift*2.193
+  if(height<2.42)list.push([shutter,-3.75,.642,height,0])
+ }
+ const flap=(start,end)=>ease((t-start)/.39)*(1-ease((t-end)/.42))
+ let house=false
+ if(day){
+  // Riders keep their own colours both on deck and in the convertible.
+  for(let i=0;i<2;i++){
+   const sign=i?1:-1,off=sign*.25
+   const unload=i?1.24:.56,board=i?9.32:8.09
+   const swing=flap(unload-.48,unload+.37)+flap(board-.57,board+.14)
+   list.push([doorPanel,x+c*sign*.56-s*.313,z+s*sign*.56+c*.313,.07,a+sign*1.03*swing])
+   if(t<unload||t>=board)list.push([pose(ids[i+(t>=board?2:0)],'drive'),x+off*c+.068*s,z+off*s-.068*c,.073,a])
+  }
+  // Two independent lanes with short turns. A swimmer finishes at the pool edge.
+  function swim(id,laneIndex,f,count,reverse=false){
+   let theta=tau*f*count
+   let dx=-Math.cos(theta)*(reverse?-1:1),dz=Math.sin(theta)
+   let px=1.33+dx*1.28,pz=(laneIndex?4.304:2.716)+dz*.343
+   const yaw=Math.atan2(-dz*(reverse?-1:1)*1.28,Math.cos(theta)*.343)
+   list.push([pose(id,'swim',Math.floor(time*7+id)%8),px,pz,.342,yaw])
+   mark(4,px,pz,.49)
+  }
+  const walk=(i,path,begin,end)=>{
+   let [u,v]=stroll(list,ids[i],path,(t-begin)/(end-begin))
+   if(Math.abs(u+1.29)<.57&&v<1.64)house=true
+  }
+  const front=[-1.29,.69,.145],steps=[-1.29,1.347,.147]
+  const inCar=[stop-.314,6.55,.084],outCar=[stop-.32,8.034,.074]
+  const chaise=[3.99,3.49,.556]
+  const deck=[-1.23,5.79,.124]
+  const east=[3.27,4.29,.281]
+  if(t>=.56&&t<9.54)walk(0,[outCar,[-2.731,8.035,.074],[-2.731,6.03,.118],[-.832,5.65,.164],[-.98,1.51,.209],[.111,1.541,.279],[.111,2.21,.33]],.56,9.54)
+  else if(t>=9.54)swim(ids[0],0,(t-9.54)/44.46,5)
+  if(t>=1.24&&t<8.21)walk(1,[inCar,deck,[3.117,5.59,.126],[3.28,4.29,.269],east],1.24,8.21)
+  else if(t>=8.21)swim(ids[1],1,(t-8.21)/45.79,5,true)
+  if(t>=2.59&&t<8.09)walk(2,[front,steps,[-1.643,1.83,.143],[-1.693,5.98,.138],[-2.56,6.13,.118],[-2.56,8.035,.07],outCar],2.59,8.09)
+  if(t<3.84)list.push([pose(ids[3],'rest'),...chaise,0])
+  else if(t<9.32)walk(3,[chaise,[4.288,4.94,.258],[4.215,6.067,.079],[-.91,6.073,.079],inCar],3.84,9.32)
+  if(t<6.04)swim(ids[4],1,t/6.04,1,true)
+  else if(t<13.43)walk(4,[east,[3.786,4.323,.26],[3.786,6.166,.083],[-1.72,5.71,.12],[-2.86,4.43,.119],[-2.85,.91,.139],[-2.854,-1.624,.139]],6.04,13.43)
+  else if(t>=37.46&&t<42)walk(4,[[-2.854,-1.624,.139],[-2.854,1.38,.132],steps,front],37.46,42)
+  // White SUV parks back in its bay before the driver returns through the villa.
+  if(t>=12.9&&t<13.89||t>=37.01&&t<38.13)list.push([suvPanel,-3.09,-1.05,.14,1.12*(flap(12.9,13.47)+flap(37.01,37.71))])
+  if(t<9.41)swim(ids[5],0,t/9.41,1.5)
+  else if(t<12.42)walk(5,[[3.28,2.716,.294],[3.604,2.73,.265],chaise],9.41,12.42)
+  else list.push([pose(ids[5],'rest'),...chaise,0])
+ }
+ list.push([villaDoor,house?-.32:-1.29,.737,0,0])
+}
+function instances(){
+ const list=[[staticMesh,0,0,0,0]]
+ if(jp)teaScene(list);else villaScene(list)
+ return list
+}
 let gl=null,ctx=null,prog=null,uniforms={},buffers=new Map();
 try{gl=C.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power'});if(gl){const compile=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};prog=gl.createProgram();gl.attachShader(prog,compile(gl.VERTEX_SHADER,'attribute vec3 p,n,k;uniform vec2 cam,fit,shift,rot;uniform vec3 target;uniform float elev,level;varying vec3 col,world,base;void main(){vec3 a=vec3(p.x*rot.x-p.z*rot.y,p.y,p.x*rot.y+p.z*rot.x)+vec3(shift.x,elev,shift.y);vec3 nn=vec3(n.x*rot.x-n.z*rot.y,n.y,n.x*rot.y+n.z*rot.x);world=a;a-=target;float u=a.x*cam.x-a.z*cam.y,v=a.x*cam.y+a.z*cam.x;float sy=(a.y-1.35)*cos(level)-v*sin(level);float depth=v*cos(level)+(a.y-1.35)*sin(level);gl_Position=vec4(u*fit.x,sy*fit.y,-depth/35.,1.);base=k;col=k*(.58+.45*max(0.,dot(nn,normalize(vec3(-.45,.85,.65))))); }'));gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,`precision highp float;
 varying vec3 col,world,base;
@@ -705,7 +835,7 @@ void main(){
 }`));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);for(let k of ['target','cam','fit','shift','rot','elev','level','tint','lit','clock','ryokan'])uniforms[k]=gl.getUniformLocation(prog,k);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0)}}
 catch(e){gl=null;let nc=C.cloneNode();C.replaceWith(nc);C=nc}
 if(!gl)ctx=C.getContext('2d',{willReadFrequently:true});
-function draw(){if(!W||!H)return;scale=(garden?Math.min(W/(jp?5.8:8.65),H/(jp?4.6:5.8)):Math.min(W/(jp?23.42:25.01),H/Math.max(13.5,(jp?23.1:24.7)*Math.sin(pitch)+2.65*Math.cos(pitch))))*zoom;let tint=[[1,1,1],[1,.83,.64],[.42,.54,.73]][light],list=instances();
+function draw(){if(!W||!H)return;scale=(garden?Math.min(W/(jp?9.32:11.16),H/(jp?6.75:7.29)):Math.min(W/25.01,H/Math.max(13.5,24.7*Math.sin(pitch)+2.65*Math.cos(pitch))))*zoom;let tint=[[1,1,1],[1,.83,.64],[.42,.54,.73]][light],list=instances();
 if(gl){gl.uniform3fv(uniforms.target,garden?detail:[0,0,0]);gl.viewport(0,0,C.width,C.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform2f(uniforms.cam,Math.cos(yaw),Math.sin(yaw));gl.uniform2f(uniforms.fit,2*scale/W,2*scale/H);gl.uniform1f(uniforms.level,pitch);gl.uniform3fv(uniforms.tint,tint);gl.uniform1f(uniforms.clock,time);gl.uniform1f(uniforms.ryokan,jp?1:0);gl.uniform1f(uniforms.lit,light&&lamps?1:0);for(let [m,x,z,y,r] of list){let b=buffers.get(m);if(!b){let data=[];for(let f of m)for(let p of [f.a,f.b,f.c])data.push(...p,...f.n,...f.k);b={buf:gl.createBuffer(),n:data.length/9};gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);buffers.set(m,b)}gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);for(let [i,n] of ['p','n','k'].entries()){let loc=gl.getAttribLocation(prog,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,i*12)}gl.uniform2f(uniforms.shift,x,z);gl.uniform2f(uniforms.rot,Math.cos(r),Math.sin(r));gl.uniform1f(uniforms.elev,y);gl.drawArrays(gl.TRIANGLES,0,b.n)}}
 // Keep full depth occlusion on phones where WebGL is unavailable.
 // Rasterize directly into a capped colour/depth buffer instead of thousands of canvas paths.
@@ -748,19 +878,14 @@ else if(ctx){
  }
  ctx.putImageData(pixels,0,0)
 }
-dirty=false}
+locate();dirty=false}
 function wake(){if(!dead&&visible&&!document.hidden&&!host.hidden&&host.isConnected&&!raf)raf=requestAnimationFrame(frame)}
 function frame(t){raf=0;if(dead||!host.isConnected||host.hidden||document.hidden||!visible){last=0;return}let step=gl?33:140;if(!last||t-last>=step||dirty){let dt=last?Math.min(.22,(t-last)/1000):0;last=t;if(motion&&!drag.size){const prev=time;time+=dt;
- if(light!==2&&daylight===1)socialTime+=dt
- if(jp){
-  if(light!==2)trailClock+=dt
-  else if(trailClock%60<57)trailClock+=Math.min(57-trailClock%60,dt*2.8)
- }
- if(!garden)yaw+=direction*(jp?dt*.082:travel(time).orbit-travel(prev).orbit);
+ if(!garden)yaw+=direction*(jp?orbitHR(time)-orbitHR(prev):orbit(time)-orbit(prev));
  daylight=Math.max(0,Math.min(1,daylight+(light===2?-1:1)*dt/5))}draw()}if(motion&&!drag.size)wake()}
 function resize(){let b=C.getBoundingClientRect();if(!b.width||!b.height)return;W=b.width;H=b.height;let d=gl?Math.min(devicePixelRatio||1,1.5):Math.min(1.2,730/Math.max(W,H));C.width=Math.round(W*d);C.height=Math.round(H*d);dirty=true;wake()}
 function sync(){
- if(!motion){daylight=light===2?0:1;if(jp&&light===2)trailClock=59;else if(jp&&trailClock===59)trailClock=45.5}
+ if(!motion){daylight=light===2?0:1;}
  ctrl('garden').textContent=garden?T('全景','Home','ទិដ្ឋភាព'):jp?T('茶席','Tea','តែ'):T('泳池','Pool','អាង');
  ctrl('garden').setAttribute('aria-pressed',String(garden));
  ctrl('direction').disabled=garden;ctrl('direction').style.opacity=garden?'.42':'1';
@@ -770,9 +895,90 @@ function sync(){
  ctrl('lamp').setAttribute('aria-pressed',String(lamps&&light!==0));
  ctrl('wide').title=T('放大檢視','Expand view','ពង្រីក');
  for(let n of ['direction','lamp','wide'])ctrl(n).setAttribute('aria-label',ctrl(n).title);
- ctrl('motion').textContent=motion?T('暫停','Pause','ផ្អាក'):T('播放','Play','លេង');ctrl('motion').setAttribute('aria-pressed',String(motion));ctrl('light').value=String(light);ctrl('zoom').textContent=Math.round(zoom*100)+'%';q('.view').style.background=[jp?'radial-gradient(ellipse,#fff2df,#b5ad98)':'radial-gradient(ellipse,#e4f4f2,#85afbd)','radial-gradient(ellipse,#ecbc86,#55435a)','radial-gradient(ellipse,#253e53,#070d17)'][light];try{localStorage.setItem(key,JSON.stringify({motion,light,direction,lamps}))}catch(_){}dirty=true;wake()}
+ ctrl('motion').textContent=motion?T('暫停','Pause','ផ្អាក'):T('播放','Play','លេង');ctrl('motion').setAttribute('aria-pressed',String(motion));ctrl('light').value=String(light);ctrl('zoom').textContent=Math.round(zoom*100)+'%';q('.view').style.background=[jp?'radial-gradient(ellipse,#fff2df,#b5ad98)':'radial-gradient(ellipse,#e4f4f2,#85afbd)','radial-gradient(ellipse,#ecbc86,#55435a)','radial-gradient(ellipse,#253e53,#070d17)'][light];try{localStorage.setItem(key,JSON.stringify({motion,light,direction,lamps,layout}))}catch(_){}dirty=true;wake()}
 // Use only the space between this site's header and bottom dock.
 const shell=q('.shell'), menu=q('.groups'), sub=q('.sub'), view=q('.view');
+let layout=['top','bottom','ring','pin'].includes(saved.layout)?saved.layout:'bottom'
+const picker=ctrl('layout')
+picker.setAttribute('aria-label',T('選單位置','Menu position','ទីតាំងម៉ឺនុយ'))
+for(const [id,...names] of [
+ ['bottom','選單下方','Below','ខាងក្រោម'],['top','選單上方','Above','ខាងលើ'],
+ ['ring','房屋周圍','Around','ជុំវិញ'],['pin','屋與人物','On scene','លើឆាក']
+])picker.add(new Option(T(...names),id))
+picker.value=layout
+picker.onchange=()=>{layout=picker.value;sync();fit()}
+const ns='http://www.w3.org/2000/svg'
+const points=document.createElementNS(ns,'svg')
+points.setAttribute('aria-hidden','true')
+view.append(points)
+const guides=groups.map(()=>{
+ let l=document.createElementNS(ns,'line'),p=document.createElementNS(ns,'circle')
+ p.setAttribute('r',3.5)
+ points.append(l,p)
+ return [l,p]
+})
+let held=false
+menu.addEventListener('pointerdown',()=>{held=true})
+for(const e of ['pointerup','pointercancel','pointerleave'])menu.addEventListener(e,()=>{held=false})
+function locate(){
+ const mode=shell.dataset.place
+ if(focus>=0||held||!['pin','ring'].includes(mode)||!W||!H)return
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
+ const [ox,oy,oz]=garden?detail:[0,0,0]
+ if(points.style.visibility==='hidden')points.style.visibility=''
+ const buttons=[...menu.children],placed=[],pad=6
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+ const sizes=buttons.map(b=>[b.offsetWidth,b.offsetHeight])
+ const blocked=(x,y,w,h)=>placed.some(([a,b,c,d])=>x<a+c+4&&x+w+4>a&&y<b+d+4&&y+h+4>b)
+ const rim=buttons.length===7?[[.5,0],[0,0],[1,0],[0,.54],[1,.54],[0,1],[1,1]]:[[0,0],[1,0],[0,.52],[1,.52],[0,1],[1,1]]
+ for(let i=0;i<buttons.length;i++){
+  const [w,h]=sizes[i],[a,b]=rim[i]||[.5,1]
+  const [xx,yy,zz]=pins[i]||[0,2,0]
+  const X=xx-ox,Z=zz-oz
+  const px=W/2+scale*(X*cy-Z*sy),py=H/2+scale*((X*sy+Z*cy)*sp-(yy-oy-1.35)*cp)
+  let x=pad+(W-2*pad-w)*a,y=pad+(H-2*pad-h)*b
+  if(mode==='pin'){
+   // Label the nearest free area, leaving a short leader to the projected 3D point.
+   let best=Infinity
+   const dx=px-W/2,dy=py-H/2
+   const stretch=Math.min(1,Math.max(0,(W/H-1)*.45))
+   const oxLabel=dx*.22+Math.tanh(dx/38)*(18+stretch*68)
+   const oyLabel=(Math.tanh((dy+2)/23)*(h*.5+17)+dy*.24)*(1-stretch*.4)
+   const centerX=clamp(px-w/2+oxLabel,pad,W-w-pad),centerY=clamp(py-h/2+oyLabel,pad,H-h-pad)
+   function consider(u,v){
+    u=clamp(u,pad,W-w-pad);v=clamp(v,pad,H-h-pad)
+    const cost=(u-centerX)**2+(v-centerY)**2
+    if(cost<best&&!blocked(u,v,w,h)){x=u;y=v;best=cost}
+   }
+   consider(centerX,centerY)
+   if(best>0){
+    for(const [l,t,bw,bh] of placed){
+     consider(centerX,t-h-6);consider(centerX,t+bh+6)
+     consider(l-w-6,centerY);consider(l+bw+6,centerY)
+    }
+    if(best===Infinity)for(let v=pad;v<=H-h;v+=6)for(let u=pad;u<=W-w;u+=10)consider(u,v)
+    if(best===Infinity){
+     // A short screen or long translation can exhaust the free points.
+     buttons.forEach((el,j)=>{
+      const [rw,rh]=sizes[j],[rx,ry]=rim[j]||[.5,1]
+      const u=pad+(W-2*pad-rw)*rx,v=pad+(H-2*pad-rh)*ry
+      el.style.transform='translate('+Math.round(u)+'px,'+Math.round(v)+'px)'
+     })
+     points.style.visibility='hidden'
+     return
+    }
+   }
+   const [line,dot]=guides[i]
+   const sx=clamp(px,3,W-3),sz=clamp(py,3,H-3)
+   line.setAttribute('x1',sx);line.setAttribute('y1',sz)
+   line.setAttribute('x2',x+w/2);line.setAttribute('y2',y+h/2)
+   dot.setAttribute('cx',sx);dot.setAttribute('cy',sz)
+  }
+  placed.push([x,y,w,h])
+  buttons[i].style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
+ }
+}
+
 const tabs=host.parentElement.querySelector('.psjCosmicBar')
 const version=tabs?.querySelector('.psj-cosmic-version')
 const oldDisplay=version?.style.display
@@ -804,9 +1010,21 @@ function fit(){
  if(pageSize!==newSize){pageNo=Math.floor(pageNo*pageSize/newSize);pageSize=newSize;if(focus>=0)renderItems()}
  sub.style.setProperty('--cols',subCols)
  const bars=[...sh.querySelectorAll('.bar')].map(b=>b.offsetHeight);const controls=width>=580?Math.max(...bars):bars[0]+bars[1]
- const nav=(focus<0?menu:sub).offsetHeight
+ const floating=focus<0&&(layout==="ring"||layout==="pin")&&room-controls>(width>560?122:182)&&width>=260
+ const mode=floating?layout:layout==="top"?"top":"bottom"
+ shell.dataset.place=mode
+ const parent=floating?view:shell
+ if(!floating)for(const b of menu.children)b.style.removeProperty("transform")
+ if(menu.parentElement!==parent||mode!==menu.dataset.last){
+  if(floating)view.append(menu)
+  else if(mode==='top')view.before(menu)
+  else view.after(menu)
+  menu.dataset.last=mode
+ }
+ const nav=floating?0:(focus<0?menu:sub).offsetHeight
  const available=room-controls-nav-3-Math.ceil(parseFloat(getComputedStyle(shell).paddingTop)||0)
  view.style.height=Math.max(0,Math.min(wide?room:Math.max(320,Math.min(width*1.02,590)),available))+'px'
+ dirty=true;wake()
 }
 function schedule(){if(!dead&&!layoutId)layoutId=requestAnimationFrame(fit)}
 const sizes=new ResizeObserver(schedule)
