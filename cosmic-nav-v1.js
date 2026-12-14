@@ -1277,7 +1277,7 @@ locate();dirty=false}
 function wake(){if(!dead&&visible&&!document.hidden&&!host.hidden&&host.isConnected&&!raf)raf=requestAnimationFrame(frame)}
 function frame(t){raf=0;if(dead||!host.isConnected||host.hidden||document.hidden||!visible){last=0;return}let step=gl?33:140;if(!last||t-last>=step||dirty){let dt=last?Math.min(.22,(t-last)/1000):0;last=t;if(motion&&!drag.size){advance(dt);
  daylight=Math.max(0,Math.min(1,daylight+(light===2?-1:1)*dt/5))}draw()}if(motion&&!drag.size)wake()}
-function resize(){let b=C.getBoundingClientRect();if(!b.width||!b.height)return;W=b.width;H=b.height;let d=gl?Math.min(devicePixelRatio||1,1.5):Math.min(1.2,730/Math.max(W,H));C.width=Math.round(W*d);C.height=Math.round(H*d);dirty=true;wake()}
+function resize(){let b=jp?{width:C.clientWidth,height:C.clientHeight}:C.getBoundingClientRect();if(!b.width||!b.height)return;W=b.width;H=b.height;let d=gl?Math.min(devicePixelRatio||1,1.5):Math.min(1.2,730/Math.max(W,H));C.width=Math.round(W*d);C.height=Math.round(H*d);dirty=true;wake()}
 function sync(){
  if(!motion){daylight=light===2?0:1;}
  ctrl('garden').textContent=garden?T('全景','Home','ទិដ្ឋភាព'):jp?T('茶席','Tea','តែ'):T('泳池','Pool','អាង');
@@ -1381,14 +1381,102 @@ let layoutId=0, pageNo=0, pageSize=6;
 const viewport=window.visualViewport
 const dock=document.querySelector('.mobile-nav')
 const header=document.querySelector('header.topbar,header.top')
+// On the HR phone home, reserve one row each for page tools and mode switching.
+// Keep the original controls in the DOM so search, permissions and cloud status stay live.
+function teaHeader(){
+ if(!jp||!header||!tabs)return ()=>{}
+ const style=document.createElement('style')
+ const more=document.createElement('button')
+ more.type='button'
+ more.id='teaToolsToggle'
+ more.className='btn sm'
+ more.setAttribute('aria-controls','vrt-page-motion vrtRRBtn cloudBadge gsearch')
+ style.textContent=`
+ header.top #teaToolsToggle{display:none!important}
+ @media screen and (max-width:860px),screen and (orientation:landscape) and (max-height:599px) and (pointer:coarse){
+  html body #page.teaPage{padding:7px 10px 10px!important}
+  html body #page.teaPage #vrtCosmic .psjCosmicBar{
+    display:flex!important;flex-wrap:nowrap!important;gap:5px!important;
+    align-items:stretch!important;margin:0 0 7px!important;max-width:100%
+  }
+  html body #page.teaPage #vrtCosmic .psjCosmicBar button[data-mode]{
+   flex:1 1 auto!important;min-width:0!important;white-space:nowrap!important;
+   padding:5px clamp(2px,1vw,7px)!important;min-height:36px!important;
+   font-size:clamp(11px,3.35vw,14px)!important;line-height:1.25!important
+  }
+  html body header.top.teaTools #teaToolsToggle{
+   display:inline-flex!important;align-items:center;justify-content:center;
+   flex:none;white-space:nowrap!important;min-height:36px!important;
+   margin:0!important;padding:4px 7px!important;font-size:12px!important;order:3
+  }
+  html body header.top.teaTools:not(.teaOpen){
+   flex-wrap:nowrap!important;justify-content:space-between!important;
+   gap:4px!important;padding:6px 10px!important
+  }
+  html body header.top.teaTools:not(.teaOpen)>:is(.search,.cloud-badge,.user-chip,#vrtRRBtn,#vrt-page-motion){display:none!important}
+  html body header.top.teaTools:not(.teaOpen) #langSw{flex:none;white-space:nowrap}
+  html body header.top.teaTools:not(.teaOpen) #langSw button{
+   font-size:12px!important;min-height:33px!important;min-width:30px!important;padding:3px 5px!important
+  }
+  html body header.top.teaTools:not(.teaOpen) :is(#menuBtn,#piiBtn){
+   margin:0!important;padding:3px!important;font-size:13px!important
+  }
+ }
+ @media screen and (max-width:359px),screen and (max-height:359px) and (orientation:landscape) and (pointer:coarse){
+   html body header.top.teaTools:not(.teaOpen)>#piiBtn{display:none!important}
+   html body header.top.teaTools:not(.teaOpen){padding-inline:6px!important}
+   html body #page.teaPage{padding-inline:6px!important}
+ }
+ `
+ // The platform rotates the body independently of the physical viewport.
+ let rotated=document.documentElement.classList.contains('vr-up')
+ const rotation=new MutationObserver(()=>{
+  const current=document.documentElement.classList.contains('vr-up')
+  if(current!==rotated){rotated=current;schedule()}
+ })
+ rotation.observe(document.documentElement,{attributes:true,attributeFilter:['class']})
+ const page=host.closest('#page')
+ function show(on){
+  header.classList.toggle('teaOpen',on)
+  more.setAttribute('aria-expanded',String(on))
+  more.textContent=on?T('收起','Less','បិទ'):T('更多','More','បន្ថែម')
+  schedule()
+ }
+ const close=e=>{
+  if(!header.classList.contains('teaOpen'))return
+  if(e.type==='keydown'){
+   if(e.key!=='Escape')return
+   more.focus({preventScroll:true})
+  }else if(header.contains(e.target))return
+  show(false)
+ }
+ more.onclick=()=>show(!header.classList.contains('teaOpen'))
+ page?.classList.add('teaPage')
+ header.classList.add('teaTools')
+ document.head.append(style)
+ header.append(more)
+ show(false)
+ document.addEventListener('click',close)
+ document.addEventListener('keydown',close)
+ return ()=>{
+  rotation.disconnect()
+  document.removeEventListener('click',close)
+  document.removeEventListener('keydown',close)
+  header.classList.remove('teaTools','teaOpen')
+  page?.classList.remove('teaPage')
+  more.remove();style.remove()
+ }
+}
+const restoreHeading=teaHeader()
 function fit(){
  layoutId=0
  if(dead||!host.isConnected||host.hidden||!host.offsetWidth)return
  const wide=shell.classList.contains('wide')
- const vh=viewport?.height||innerHeight
+ const upright=jp&&document.documentElement.classList.contains('vr-up')
+ const vh=upright?document.body.clientHeight:(viewport?.height||innerHeight)
  let end=(viewport?.offsetTop||0)+vh-10
  if(!wide&&dock?.offsetHeight&&getComputedStyle(dock).position==='fixed')end=Math.min(end,dock.getBoundingClientRect().top-8)
- const start=wide?0:Math.max(host.getBoundingClientRect().top,(header?.getBoundingClientRect().bottom||0)+(tabs?.offsetHeight||0)+6)
+ const start=wide?0:upright?(header?.offsetHeight||0)+(tabs?.offsetHeight||0)+14:Math.max(host.getBoundingClientRect().top,(header?.getBoundingClientRect().bottom||0)+(tabs?.offsetHeight||0)+6)
  const room=Math.max(150,Math.floor(end-start))
  const width=shell.clientWidth
  shell.classList.toggle('row',width>=580)
@@ -1469,7 +1557,7 @@ ctrl('motion').onclick=()=>{motion=!motion;last=0;sync()};ctrl('light').onchange
 C.addEventListener('pointerdown',e=>{drag.set(e.pointerId,[e.clientX,e.clientY]);try{C.setPointerCapture(e.pointerId)}catch(_){}if(drag.size===2){let [a,b]=[...drag.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}wake()});C.addEventListener('pointermove',e=>{if(!drag.has(e.pointerId))return;let a=drag.get(e.pointerId);drag.set(e.pointerId,[e.clientX,e.clientY]);if(drag.size===2){let [u,v]=[...drag.values()],n=Math.hypot(u[0]-v[0],u[1]-v[1]);zoom=Math.max(.65,Math.min(2.65,zoom*n/Math.max(1,pinch)));pinch=n}else{yaw+=(e.clientX-a[0])*.009;pitch=Math.max(.25,Math.min(1.15,pitch+(e.clientY-a[1])*.006))}sync()});for(let e of ['pointerup','pointercancel','lostpointercapture'])C.addEventListener(e,x=>{drag.delete(x.pointerId);pinch=0;dirty=true;wake()});C.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.65,Math.min(2.65,zoom*Math.exp(-e.deltaY*.002)));sync()},{passive:false});
 const ro=new ResizeObserver(resize);ro.observe(C);const io=new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(visible){dirty=true;wake()}else{cancelAnimationFrame(raf);raf=0;last=0}});io.observe(host);const vis=()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;last=0}else{dirty=true;wake()}};document.addEventListener('visibilitychange',vis);q('.note').textContent=T('拖曳旋轉、雙指縮放；點分類再進入原分頁。','Drag to orbit, pinch to zoom; select a group and open a page.','អូសដើម្បីបង្វិល និងជ្រើសមុខងារ។');
 sync();resize();
-return {stop(){if(version)version.style.display=oldDisplay;cancelAnimationFrame(layoutId);sizes.disconnect();window.removeEventListener('resize',schedule);viewport?.removeEventListener('resize',schedule);document.removeEventListener('fullscreenchange',exitWide);dead=true;cancelAnimationFrame(raf);ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',vis);if(gl){for(let b of buffers.values())gl.deleteBuffer(b.buf);gl.deleteProgram(prog);gl.getExtension('WEBGL_lose_context')?.loseContext()}sh.replaceChildren()},resume(){last=0;dirty=true;fit();resize();wake()}};
+return {stop(){restoreHeading();if(version)version.style.display=oldDisplay;cancelAnimationFrame(layoutId);sizes.disconnect();window.removeEventListener('resize',schedule);viewport?.removeEventListener('resize',schedule);document.removeEventListener('fullscreenchange',exitWide);dead=true;cancelAnimationFrame(raf);ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',vis);if(gl){for(let b of buffers.values())gl.deleteBuffer(b.buf);gl.deleteProgram(prog);gl.getExtension('WEBGL_lose_context')?.loseContext()}sh.replaceChildren()},resume(){last=0;dirty=true;fit();resize();wake()}};
 }};
 })();
 (()=>{'use strict';const d=document,p=location.pathname.toLowerCase().split('/')[1],ga=p==='psjgas';if(!['psjgas','psjerp','psjhr'].includes(p)||window.VRTPsjAdminGraph)return;window.VRTPsjAdminGraph=true;const $=id=>d.getElementById(id),PREFKEY='psj_admin_cosmic_v2_'+p,get=(k,f)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??f}catch(_){return f}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}},lang=()=>/^en/i.test(d.documentElement.lang)?'en':/^km/i.test(d.documentElement.lang)?'km':'zh',t=(z,e,k)=>lang()==='en'?e:lang()==='km'?(k||e):z,E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),nm=o=>o.name,pages=s=>s.items;
