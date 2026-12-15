@@ -1548,13 +1548,13 @@ function pnav(k,o={}){
  if(st.pt!=='ALL')h+=`<div class="pn-sel"><button class="icon-btn" aria-label="${tt('上一期','Previous')}" ${canPrev?'':'disabled'} onclick="navShift('${k}',-1)">◀</button>${selectorsHTML(k,st.pt,st.anchor,st)}<button class="icon-btn" aria-label="${tt('下一期','Next')}" ${canNext?'':'disabled'} onclick="navShift('${k}',1)">▶</button><button class="btn sm" onclick="navToday('${k}')">${tt('本期','Current')}</button></div>`;
  const isMY=st.pt==='M'||st.pt==='Y'||st.pt==='ALL';
  if(views)h+=`<div class="seg pn-view">${(isMY?[['list',st.pt==='M'?tt('月報列表','Monthly list'):tt('年報列表','Yearly list')],['detail',tt('明細','Detail')],['compare',tt('比較','Compare')]]:[['detail',tt('明細','Detail')],['trend',tt('趨勢','Trend')],['compare',tt('比較','Compare')]]).filter(x=>!(st.pt==='ALL'&&x[0]==='compare')).map(([v,l])=>`<button class="${st.view===v?'on':''}" onclick="navView('${k}','${v}')">${l}</button>`).join('')}</div>`;
- h+=`</div><div class="pn-label"><b>${esc(periodLabel(st.pt,R))}</b>${o.snapshot&&st.pt!=='ALL'?` · <span class="st info">As of ${esc(o.asof||ymd(asOfDate(R)))}</span> <span class="small muted">${tt('時點值，不加總','point-in-time, not summed')}</span>`:st.pt!=='ALL'?` <span class="small muted">${tt('期間累計','period total')}</span>`:''}</div>`;
+ h+=`</div><div class="pn-label"><b>${esc(periodLabel(st.pt,R))}</b>${st.mf&&st.mf.period&&st.mf.period.length?` · <span class="st info">${tt('下方已選期間','Periods picked below')}：${esc(st.mf.period.slice().sort().slice(0,4).join('、'))}${st.mf.period.length>4?' +'+(st.mf.period.length-4):''}</span>`:''}${o.snapshot&&st.pt!=='ALL'?` · <span class="st info">As of ${esc(o.asof||ymd(asOfDate(R)))}</span> <span class="small muted">${tt('時點值，不加總','point-in-time, not summed')}</span>`:st.pt!=='ALL'?` <span class="small muted">${tt('期間累計','period total')}</span>`:''}</div>`;
  if(views&&st.view==='compare'){const C=cmpRange(st);
   h+=`<div class="pn-row pn-cmp"><span class="small muted">${tt('對照','Compare with')}</span><div class="seg">${[['prev',tt('上一期','Previous')],['yoy',tt('去年同期','Same period last year')],['custom',tt('自選','Custom')]].map(([v,l])=>`<button class="${st.cmp===v?'on':''}" onclick="navCmp('${k}','${v}')">${l}</button>`).join('')}</div>
   ${st.cmp==='custom'?`<div class="pn-sel">${selectorsHTML(k,st.pt,st.cmpAnchor||ymd(C.from),st,true)}</div>`:''}<span class="pn-label"><b>${esc(periodLabel(st.pt,C))}</b></span></div>`}
  return h+`</div>`+(ERP_MF_PAGES.has(k)&&CFG[k]?erpMfOptions(k):'');
 }
-function navDone(k){S(k).page=0;saveNav(k);rerender()}
+function navDone(k){const st=S(k);if(st.from&&st.to&&st.from>st.to){const x=st.from;st.from=st.to;st.to=x}st.page=0;saveNav(k);rerender()}   /* 17.02 自訂期間：開始日晚於結束日時自動對調 */
 function navPt(k,p){const st=S(k);if(st.mf)st.mf.period=[];if(p==='C'&&st.pt!=='C'&&st.pt!=='ALL'){const R=rangeOf(st);st.from=ymd(R.from);st.to=ymd(R.to>TODAY?TODAY:R.to)}st.pt=p;st.cmpAnchor=null;if(!isDemo()&&!['C','ALL'].includes(p)){const a=latestERPAnchor(k,p);if(a)st.anchor=a;}
  if(p==='M'||p==='Y'){if(st.view==='trend'||st.view==='detail')st.view='list'}else if(p==='ALL'){st.view=st.view==='compare'?'list':st.view}else if(st.view==='list')st.view='detail';navDone(k)}
 function navSet(k,v){if(!v)return;if(S(k).mf)S(k).mf.period=[];S(k).anchor=v;navDone(k)}
@@ -1894,7 +1894,7 @@ function erpMfDate(k,r){const cfg=CFG[k];return cfg.date?String(r[cfg.date]||'')
 function erpMfKey(k,r){const cfg=CFG[k],d=erpMfDate(k,r),pt=cfg.yearF?'Y':S(k).pt;if(!d)return '';if(pt==='Y')return d.slice(0,4);if(!/^\d{4}-\d{2}-\d{2}/.test(d))return '';if(pt==='D')return d.slice(0,10);if(pt==='W'){const x=parseD(d.slice(0,10));return x?ymd(addD(x,-((x.getDay()+6)%7))):''}if(pt==='Q')return d.slice(0,4)+'-Q'+Math.ceil(+d.slice(5,7)/3);return d.slice(0,7)}
 function erpMfRaw(k){const cfg=CFG[k];return cfg.snap?snapRows(k,asOfDate(rangeOf(S(k)))).rows:baseRows(k)}
 function erpMfPeriodRows(k,rows){const cfg=CFG[k],st=S(k),f=erpMfState(k),R=rangeOf(st);if(f.period.length)return rows.filter(r=>f.period.includes(erpMfKey(k,r)));if(cfg.snap)return rows;if(cfg.yearF&&!R.all)return rows.filter(r=>+r[cfg.yearF]>=R.from.getFullYear()&&+r[cfg.yearF]<=R.to.getFullYear());if(cfg.date&&!R.all)return rows.filter(r=>inR(erpMfDate(k,r),R));return rows}
-function erpMfRows(k){const st=S(k),cfg=CFG[k],f=erpMfState(k);return erpMfPeriodRows(k,erpMfRaw(k)).filter(r=>Object.entries(f.fields).every(([id,v])=>!v.length||v.includes(String(r[id]??'')))&&(!st.cust||r.cust===st.cust)&&(!st.q||cfg.cols.some(c=>String(r[c.f]??'').toLowerCase().includes(st.q.toLowerCase()))))}
+function erpMfRows(k){const st=S(k),cfg=CFG[k],f=erpMfState(k);return erpMfPeriodRows(k,erpMfRaw(k)).filter(r=>Object.entries(f.fields).every(([id,v])=>!v.length||v.includes(String(r[id]??'')))&&custOk(st,r.cust)&&(!st.q||cfg.cols.some(c=>String(r[c.f]??'').toLowerCase().includes(st.q.toLowerCase()))))}
 function erpMfCompatible(r,f,except){return Object.entries(f.fields).every(([id,v])=>id===except||!v.length||v.includes(String(r[id]??'')))}
 function erpMfOptions(k){const cfg=CFG[k],st=S(k),f=erpMfState(k),raw=erpMfRaw(k),scope=erpMfPeriodRows(k,raw);const uniq=a=>[...new Set(a.filter(v=>v!=null&&String(v).trim()!=='').map(String))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));const select=(id,l,vals,chosen)=>'<label style="display:grid;gap:3px;min-width:0"><span class="small muted">'+esc(l)+'</span><select class="inp" multiple data-vrt-multi data-vrt-key="erp-'+k+'-'+id+'" onchange="erpMfSet(\''+k+'\',\''+id+'\',this)"><option value="">'+esc(t('ALL'))+'</option>'+uniq([...vals,...chosen]).map(v=>'<option value="'+esc(v)+'" '+(chosen.includes(v)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';let out='';
 if(!cfg.snap&&(cfg.yearF||cfg.date)&&!['C','ALL'].includes(st.pt))out+=select('period',tt('期間（多選）','Periods'),raw.filter(r=>erpMfCompatible(r,f)).map(r=>erpMfKey(k,r)),f.period);
@@ -1912,7 +1912,7 @@ function filterRows(k){
  const cfg=CFG[k],st=S(k); let rows=cfg.snap?snapRows(k,asOfDate(rangeOf(st))).rows:baseRows(k);
  if(cfg.yearF){const R=rangeOf(st);if(!R.all)rows=rows.filter(r=>{const y=+r[cfg.yearF];return y&&y>=R.from.getFullYear()&&y<=R.to.getFullYear()})}
  if(cfg.date){const R=rangeOf(st);rows=rows.filter(r=>inR(r[cfg.date]||(k==='bom'?(DB.orders.find(o=>o.od_no===r.od_no)||{}).order_date:''),R))}
- if(st.cust)rows=rows.filter(r=>r.cust===st.cust);
+ rows=rows.filter(r=>custOk(st,r.cust));
  if(st.q){const q=st.q.toLowerCase();rows=rows.filter(r=>cfg.cols.some(c=>String(r[c.f]??'').toLowerCase().includes(q)))}
  return rows;
 }
@@ -1931,7 +1931,7 @@ function navFor(k){const cfg=CFG[k]||{};if(cfg.snap){const sr=snapRows(k,asOfDat
 function toolbar(k){
  const cfg=CFG[k],st=S(k);
  return `<div class="toolbar">
-  ${cfg.cust&&!ERP_MF_PAGES.has(k)?`<select class="inp" style="width:auto" id="cf_${k}" onchange="S('${k}').cust=this.value;S('${k}').page=0;rerender()"><option value="">${esc(t('customer'))}: ${esc(t('ALL'))}</option>${custList(cfg.data()).map(c=>`<option ${st.cust===c?'selected':''}>${c}</option>`).join('')}</select>`:''}
+  ${cfg.cust&&!ERP_MF_PAGES.has(k)?`${custSelHTML(k,custList(cfg.data()),st.cust)}`:''}
   <input class="inp grow" id="q_${k}" placeholder="${esc(t('filter'))}" value="${esc(st.q)}" oninput="S('${k}').q=this.value;S('${k}').page=0;debounceRender('q_${k}')"></div>`;
 }
 let dT; function debounceRender(focusId){clearTimeout(dT);dT=setTimeout(()=>{rerender();const el=document.getElementById(focusId);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}},250)}
@@ -2258,7 +2258,7 @@ function renderFGReal(){
  const k='finished-goods', st=S(k); const all=live(DB.fg);
  if(!all.length)return pageHead(k)+navFor(k)+needHTML(k);
  let rows=erpMfRows(k);
- if(st.cust)rows=rows.filter(r=>r.cust===st.cust);
+ rows=rows.filter(r=>custOk(st,r.cust));
  if(st.q){const q=st.q.toLowerCase();rows=rows.filter(r=>[r.my_no,r.po_no,r.style,r.style_name,r.clr,r.cust].some(v=>String(v||'').toLowerCase().includes(q)))}
  const hasA=rows.some(g=>g.acc_qty!=null), hasP=rows.some(g=>g.prod_qty!=null);
  let h=pageHead(k,`<button class="btn sm pri" onclick="go('smart-import')">🧠 ${esc(t('smart-import'))}</button><button class="btn sm" onclick="exportFG()">${esc(t('export'))}</button>`)+pnav(k,{all:true,views:true});
@@ -2279,7 +2279,7 @@ function renderFG(){
  if(!isDemo())return renderFGReal();
  const k='finished-goods', st=S(k);
  let rows=live(DB.fg).filter(g=>inR(g.fg_date,rangeOf(st)));
- if(st.cust)rows=rows.filter(r=>r.cust===st.cust);
+ rows=rows.filter(r=>custOk(st,r.cust));
  if(st.q){const q=st.q.toLowerCase();rows=rows.filter(r=>[r.od_no,r.my_no,r.po_no,r.style].some(v=>String(v).toLowerCase().includes(q)))}
  const diffRows=rows.filter(g=>g.acc_qty!==g.erp_qty||g.prod_qty!==g.erp_qty);
  const show=st.onlyDiff?diffRows:rows;
@@ -2287,7 +2287,7 @@ function renderFG(){
  const d=v=>v===0?'<span class="muted">0</span>':`<b class="${v<0?'diff-neg':'diff-pos'}">${v>0?'+':''}${fmt(v)}</b>`;
  let h=pageHead(k,`<button class="btn sm pri" onclick="go('smart-import')">🧠 ${esc(t('smart-import'))}</button><button class="btn sm" onclick="exportFG()">${esc(t('export'))}</button><button class="btn sm" onclick="sendSummary('finished-goods')">${esc(t('send_tg'))}</button>`)+pnav(k,{all:true,views:true});
  h+=`<div class="tri"><div><div class="small muted">${srcBadge('LEGACY_ERP')} ERP FG · W_CST580</div><div class="v">${fmt(E)}</div></div><div><div class="small muted">${srcBadge('ACCOUNT_FLOW')} ACC FG · smart_fg</div><div class="v">${fmt(A)}</div><div class="small">${esc(t('difference'))} ${d(A-EA)}${rows.length-AR.length?` · ${tt('ACC 缺','ACC missing')} ${rows.length-AR.length}`:''}</div></div><div><div class="small muted">${srcBadge('VRT_PROD')} PROD FG · Packing</div><div class="v">${fmt(P)}</div><div class="small">${esc(t('difference'))} ${d(P-E)}</div></div></div>`;
- h+=`<div class="toolbar"><select class="inp" style="width:auto" id="cf_fg" onchange="S('${k}').cust=this.value;rerender()"><option value="">${esc(t('customer'))}: ${esc(t('ALL'))}</option>${CUSTS.map(c=>`<option ${st.cust===c?'selected':''}>${c}</option>`).join('')}</select>
+ h+=`<div class="toolbar">${custSelHTML(k,custList(live(DB.fg||[])),st.cust)}
   <label class="chk"><input type="checkbox" id="od_fg" ${st.onlyDiff?'checked':''} onchange="S('${k}').onlyDiff=this.checked;rerender()"> ${tt('只看差異','Differences only')} (${fmt(diffRows.length)})</label>
   <input class="inp grow" id="q_fg" placeholder="${esc(t('filter'))}" value="${esc(st.q)}" oninput="S('${k}').q=this.value;debounceRender('q_fg')"></div>`;
  h+=show.length?`<div class="tbl-wrap"><table class="t cards"><thead><tr><th>${esc(t('od_no'))}</th><th>${esc(t('my_no'))}</th><th>${esc(t('po_no'))}</th><th>${esc(t('style'))}</th><th>${esc(t('color'))}</th><th>${esc(t('date'))}</th><th class="r">ERP</th><th class="r">ACC</th><th class="r">PROD</th><th class="r">ACC−ERP</th><th class="r">PROD−ERP</th><th>${esc(t('status'))}</th></tr></thead><tbody>
@@ -2329,7 +2329,7 @@ function renderFC(){
 function renderCosting(){
  if(!isDemo()&&!ordersView().some(o=>o.price>0&&smvOfOrder(o)))return pageHead('costing')+`<p class="note info">${tt('成本要同時有：訂單單價（W_COD700）、BOM（W_COD550）、料價（W_CPU795）、SMV（W_CBA190）。目前訂單單價或 SMV 還沒載入，所以不顯示估算。','Costing needs order price (W_COD700), BOM (W_COD550), material prices (W_CPU795) and SMV (W_CBA190). Price and SMV are still missing, so nothing is estimated.')}</p>`+needHTML('costing');
  const k='costing', st=S(k); st.basis=st.basis||'latest';
- let ords=flowOrders(rangeOf(st)); if(st.cust)ords=ords.filter(o=>o.cust===st.cust);
+ let ords=flowOrders(rangeOf(st)); ords=ords.filter(o=>custOk(st,o.cust));
  const rows=ords.map(o=>({o,c:costOrder(o,st.basis)})); const ok=rows.filter(r=>r.c.total!=null);
  const rev=sum(ok,r=>r.o.qty*r.o.price), cost=sum(ok,r=>r.o.qty*r.c.total);
  const R=rates();
@@ -2337,7 +2337,7 @@ function renderCosting(){
  h+=`<div class="formula" style="margin-bottom:12px">${tt('料費','Material')} (BOM × ${tt('料價','price')}) + ${tt('工資','Labour')} (SMV × ${money(R.labor,4)}) + ${tt('製費','Overhead')} (SMV × ${money(R.oh,4)}) + ${tt('運費','Freight')} + ${tt('關稅','Duty')} + ${tt('其他','Other')} $0.020 = ${tt('預估成本','Est. cost')}</div>`;
  h+=`<div class="kpis">${kpi(tt('可計算訂單','Costable orders'),fmt(ok.length)+'/'+fmt(rows.length),'',tt('缺 BOM 或 SMV 者不計','orders missing BOM or SMV excluded'))}${kpi(tt('營收','Revenue'),money(rev,0))}${kpi(tt('預估成本','Est. cost'),money(cost,0))}
  ${kpi(tt('預估毛利','Est. margin'),money(rev-cost,0),'',fmt(rev?(rev-cost)/rev*100:0,1)+'%',rev-cost<0?'crit':'good')}${kpi(tt('負毛利訂單','Loss-making orders'),fmt(ok.filter(r=>r.c.margin<0).length),'','',ok.some(r=>r.c.margin<0)?'crit':'')}</div>`;
- h+=`<div class="toolbar"><select class="inp" style="width:auto" id="cf_cost" onchange="S('${k}').cust=this.value;rerender()"><option value="">${esc(t('customer'))}: ${esc(t('ALL'))}</option>${CUSTS.map(c=>`<option ${st.cust===c?'selected':''}>${c}</option>`).join('')}</select>
+ h+=`<div class="toolbar">${custSelHTML(k,custList(live(DB.orders||[])),st.cust)}
   <span class="small muted">${esc(t('price_basis'))}</span><div class="seg"><button class="${st.basis==='latest'?'on':''}" onclick="S('costing').basis='latest';rerender()">${tt('最近一次','Latest')}</button><button class="${st.basis==='wavg'?'on':''}" onclick="S('costing').basis='wavg';rerender()">${tt('加權平均','Weighted avg')}</button></div></div>`;
  const head=['my_no','customer','style',tt('條件','Term'),tt('料','Mat.'),tt('工','Lab.'),tt('費','OH'),tt('運+稅+他','Frt+Duty+Oth'),tt('預估成本','Est. cost'),t('price'),tt('毛利','Margin'),'%'];
  h+=`<div class="tbl-wrap"><table class="t cards"><thead><tr>${head.map((x,i)=>`<th class="${i>3?'r':''}">${esc(T[x]?t(x):x)}</th>`).join('')}</tr></thead><tbody>${rows.map(({o,c})=>`<tr class="click" onclick="openOrder('${o.id}')">
@@ -3403,7 +3403,7 @@ function exportCSV(k){
  const data=rows.map(r=>cols.map(c=>{const v=r[c.f];if(v==null||v==='')return '';if(isTxt(c))return String(v);if(isNumCol(c))return +v||0;return v}).concat([r.source_file||'']));
  const files=[...new Set(rows.map(r=>r.source_file).filter(Boolean))];
  const tots=cols.map((c,i)=>isNumCol(c)&&!/price|pct|smv/.test(c.tp+c.f)?sum(data,r=>+r[i]||0):null);
- const info=[['VRT ERP · '+t(k)],['匯出時間',nowStamp()],['期間',per],['客戶篩選',st.cust||'全部'],['關鍵字',st.q||'—'],['筆數',rows.length],['來源檔',files.slice(0,30).join(', ')+(files.length>30?' …':'')],[''],['欄位','合計']].concat(cols.map((c,i)=>[t(c.l),tots[i]==null?'':tots[i]]).filter(x=>x[1]!==''));
+ const info=[['VRT ERP · '+t(k)],['匯出時間',nowStamp()],['期間',per],['客戶篩選',ocArr(st.cust).join('、')||'全部'],['關鍵字',st.q||'—'],['筆數',rows.length],['來源檔',files.slice(0,30).join(', ')+(files.length>30?' …':'')],[''],['欄位','合計']].concat(cols.map((c,i)=>[t(c.l),tots[i]==null?'':tots[i]]).filter(x=>x[1]!==''));
  audit('export',name,'EXPORT',null,{rows:rows.length,period:per});
  if(!window.XLSX){showCSV(name+'.csv',[head].concat(data));return}
  try{const wb=XLSX.utils.book_new();const s1=XLSX.utils.aoa_to_sheet(info);s1['!cols']=[{wch:14},{wch:60}];XLSX.utils.book_append_sheet(wb,s1,'說明');
@@ -3777,6 +3777,15 @@ async function syncTpl(man){
   sub_ordercenter:['一列一款／PO。ERP 訂單（W_COD700／690）是正式數字；客戶 PO（PDF，生產平台解析）只做核對；出貨、INVOICE、成品入庫往同一列掛。對不上的在最下面「待對照」。','One row per style / PO. ERP orders are the official numbers; customer POs (PDF, parsed by the production platform) are cross-checks; shipping, invoices and FG receipts hang on the same row. Unmatched items are listed under “To reconcile”.'],
  });
  const OCI=MODS.findIndex(m=>m[0]==='orders'); MODS.splice(OCI<0?0:OCI,0,['ordercenter','🧭','g_order','prod']);
+ /* 17.04 多選篩選（2026-12-16）：篩選值可以是一個字串（舊存檔／點連結帶入）或陣列（多選），空 = 全部 */
+ window.ocArr=v=>Array.isArray(v)?v.filter(x=>x!==''&&x!=null).map(String):(v==null||v===''?[]:[String(v)]);
+ window.ocIn=(k,v)=>{const a=ocArr(OC[k]);return !a.length||a.includes(String(v??''))};
+ window.ocAnOk=ano=>{const a=ocArr(OC.an);return !a.length||a.some(x=>x==='any'?ano.length>0:ano.includes(x))};
+ window.optM=(v,l,cur)=>`<option value="${esc(v)}" ${ocArr(cur).includes(String(v))?'selected':''}>${esc(l)}</option>`;
+ window.ocMulti=function(k,el){OC[k]=[...el.selectedOptions].map(o=>o.value).filter(Boolean);OC.page=0;LS.set('psjerp_oc',OC);rerender()};
+ window.custOk=(st,v)=>{const a=ocArr(st&&st.cust);return !a.length||a.includes(String(v??''))};
+ window.custMulti=function(k,el){const st=S(k);st.cust=[...el.selectedOptions].map(o=>o.value).filter(Boolean);st.page=0;try{saveNav(k)}catch(e){}rerender()};
+ window.custSelHTML=(k,list,cur)=>`<select class="inp" multiple data-vrt-multi data-vrt-key="cf-${k}" id="cf_${k}" onchange="custMulti('${k}',this)"><option value="">${esc(t('customer'))}: ${esc(t('ALL'))}</option>${[...new Set([...list.map(String),...ocArr(cur)])].map(c=>optM(c,c,cur)).join('')}</select>`;
  const OC_DEF={q:'',cust:'',st:'',yr:'',chk:'',sort:'order_date',page:0,per:100};
  const OC=Object.assign({},OC_DEF,LS.get('psjerp_oc',{})); window.OC=OC;
  window.ocSet=function(k,v){OC[k]=v;if(k!=='page')OC.page=0;LS.set('psjerp_oc',OC);rerender()};
@@ -3835,7 +3844,7 @@ async function syncTpl(man){
    <select class="inp" onchange="ocSet('chk',this.value)">${ocOpt('',tt('客戶 PO：全部','PO check: all'),OC.chk)}${ocOpt('ok',tt('相符','matches'),OC.chk)}${ocOpt('diff',tt('有差異','differs'),OC.chk)}${ocOpt('nostyle',tt('款對不上','style not matched'),OC.chk)}${ocOpt('missing',tt('缺客戶 PO 檔','no PO file'),OC.chk)}</select>
    <select class="inp" onchange="ocSet('sort',this.value)">${ocOpt('delivery',tt('交期 新→舊','Delivery, newest'),OC.sort)}${ocOpt('order_date',tt('訂單日 新→舊','Order date, newest'),OC.sort)}${ocOpt('cust',tt('客戶','Customer'),OC.sort)}${ocOpt('style',tt('款號','Style'),OC.sort)}${ocOpt('open',tt('未交量 多→少','Open qty, most'),OC.sort)}</select></div>`;
   const q=keyN(OC.q);
-  let rows=all.filter(r=>(!OC.cust||r.cust===OC.cust)&&(!OC.st||r.status===OC.st)&&(!OC.yr||String(r.order_date).startsWith(OC.yr))&&(!OC.chk||(r.po&&r.po.state===OC.chk))&&(!q||[r.po_no,r.style,r.my_no,r.od_no,r.cust,r.style_name].some(v=>keyN(v).includes(q))));
+  let rows=all.filter(r=>ocIn('cust',r.cust)&&ocIn('st',r.status)&&(!OC.yr||String(r.order_date).startsWith(OC.yr))&&(!ocArr(OC.chk).length||(r.po&&ocIn('chk',r.po.state)))&&(!q||[r.po_no,r.style,r.my_no,r.od_no,r.cust,r.style_name].some(v=>keyN(v).includes(q))));
   const sorters={delivery:(a,b)=>String(b.delivery).localeCompare(String(a.delivery))||String(b.order_date).localeCompare(String(a.order_date)),order_date:(a,b)=>String(b.order_date).localeCompare(String(a.order_date)),cust:(a,b)=>String(a.cust).localeCompare(String(b.cust))||String(b.delivery).localeCompare(String(a.delivery)),style:(a,b)=>String(a.style).localeCompare(String(b.style)),open:(a,b)=>(b.open_qty-a.open_qty)};
   rows.sort(sorters[OC.sort]||sorters.delivery); window.OC_LAST=rows.map(r=>r.ids[0]);
   const tq=sum(rows,'qty'),ts=sum(rows,r=>r.ship.qty),tf=sum(rows,'fg_qty'),to=sum(rows,'open_qty'); const late=rows.filter(r=>r.status==='late').length; const pod=rows.filter(r=>r.po&&r.po.state==='diff').length, pom=rows.filter(r=>r.po&&r.po.state==='missing').length;
@@ -5132,7 +5141,7 @@ async function syncTpl(man){
  window.ocPick=(k,v,view)=>{ OC[k]=v; OC.view=view||'list'; OC.page=0; LS.set('psjerp_oc',OC); rerender(); try{window.scrollTo(0,0)}catch(e){} };
  const sewQ=r=>r.sewr&&!r.sewr.none?r.sewr.pcs:(r.prodq||0);
  const amtOf=r=>r.amount||(r.price?r.qty*r.price:0);
- function baseRows(all){ const q=keyN(OC.q); return all.filter(r=>(!OC.cust||r.cust===OC.cust)&&(!OC.st||r.status===OC.st)&&(!OC.chk||(r.po&&r.po.state===OC.chk))&&(!OC.ptype||r.ptype===OC.ptype)&&(!q||[r.po_no,r.style,r.my_no,r.od_no,r.cust,r.style_name].some(v=>keyN(v).includes(q)))) }
+ function baseRows(all){ const q=keyN(OC.q); return all.filter(r=>ocIn('cust',r.cust)&&ocIn('st',r.status)&&(!ocArr(OC.chk).length||(r.po&&ocIn('chk',r.po.state)))&&ocIn('ptype',r.ptype)&&(!q||[r.po_no,r.style,r.my_no,r.od_no,r.cust,r.style_name].some(v=>keyN(v).includes(q)))) }
  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
  const delta=(a,b)=>{ if(!b)return ''; const d=(a-b)/b*100; return ` <span class="st ${d>=0?'good':'warn'}">${d>=0?'▲':'▼'} ${fmt(Math.abs(d),0)}%</span>` };
  function keynote(rows,B,prev,R,st,f){ const K=[]; const lbl=pLabel(st.pt,R); const q=sum(rows,'qty'), a=sum(rows,amtOf), sh=sum(rows,r=>r.ship.qty), op=sum(rows,r=>Math.max(0,r.open_qty||0)), late=rows.filter(r=>r.status==='late');
@@ -5141,7 +5150,7 @@ async function syncTpl(man){
   if(rows.length)K.push(`${L('這些單已出貨 ','Shipped so far ')}<b>${fmt(sh)}</b>（${pct(sh,q)}）· ${L('未交 ','open ')}<b>${fmt(op)}</b>${late.length?` · <span class="warn-t">${L('逾期 ','late ')}${late.length} ${L('款','styles')} ${fmt(sum(late,r=>Math.max(0,r.open_qty||r.qty-r.ship.qty)))} ${L('件','pcs')}</span>`:''}`);
   if(!R.all){ const due=B.filter(r=>inRg(r.delivery,R)); if(due.length){ const done=due.filter(r=>r.ship.qty>=r.qty*0.97), ontime=done.filter(r=>r.ship.last&&r.ship.last<=r.delivery); K.push(`${L('交期在這期的 ','Due this period: ')}<b>${due.length}</b> ${L('款','styles')}（${fmt(sum(due,'qty'))} ${L('件','pcs')}）· ${L('已出完 ','fully shipped ')}${done.length}${done.length?` · ${L('準時 ','on time ')}${pct(ontime.length,done.length)}`:''}${due.length-done.length?` · <span class="warn-t">${L('還沒出完 ','not yet shipped ')}${due.length-done.length}</span>`:''}`) } }
   const byC=new Map(); rows.forEach(r=>byC.set(r.cust||'—',(byC.get(r.cust||'—')||0)+r.qty)); const tc=[...byC.entries()].sort((x,y)=>y[1]-x[1]).slice(0,3);
-  if(tc.length>1||(!OC.cust&&tc.length))K.push(`${L('主要客戶：','Top customers: ')}${tc.map(([c,v])=>`<a href="javascript:void 0" onclick="ocPick('cust','${jsq(c)}')">${esc(c)}</a> ${pct(v,q)}`).join(' · ')}`);
+  if(tc.length>1||(!ocArr(OC.cust).length&&tc.length))K.push(`${L('主要客戶：','Top customers: ')}${tc.map(([c,v])=>`<a href="javascript:void 0" onclick="ocPick('cust','${jsq(c)}')">${esc(c)}</a> ${pct(v,q)}`).join(' · ')}`);
   const byT=new Map(); rows.forEach(r=>byT.set(r.ptype,(byT.get(r.ptype)||0)+r.qty)); const tt_=[...byT.entries()].sort((x,y)=>y[1]-x[1]).slice(0,3);
   if(tt_.length>1)K.push(`${L('主要品類：','Top categories: ')}${tt_.map(([k,v])=>`<a href="javascript:void 0" onclick="ocPick('ptype','${k}')">${esc(ptName(k))}</a> ${pct(v,q)}`).join(' · ')}`);
   const big=rows.filter(r=>r.open_qty>0&&r.status!=='closed').sort((x,y)=>y.open_qty-x.open_qty).slice(0,3);
@@ -5174,7 +5183,7 @@ async function syncTpl(man){
  function anomView(rows){ const out=[]; ANOM.forEach(([k,l,cls,fn,det])=>{ const hit=rows.filter(r=>(r._an||[]).includes(k)); if(!hit.length)return; hit.sort((a,b)=>String(b.order_date).localeCompare(String(a.order_date)));
    const open=hit.filter(r=>(r._ano||[]).includes(k)), done=hit.filter(r=>!(r._ano||[]).includes(k));
    const tb=list=>tbl('',[[L('客戶','Cust')],['PO'],[L('款號','Style')],[L('訂單日','Ordered')],[L('交期','Delivery')],[L('訂單量','Qty'),1],[L('說明','Detail')],[L('備註','Note')],['']],list.slice(0,300).map(r=>{const nt=anNoteOf(r,k);const id=esc(r.ids[0]);const isD=!(r._ano||[]).includes(k);const x=[esc(r.cust),`<span class="mono">${esc(r.po_no)}</span>`,`<span class="mono">${esc(r.style)}</span>`,esc(r.order_date),esc(r.delivery||''),fmt(r.qty),`<span class="small">${det?det(r):''}</span>`,nt?`<span class="small an-note">📝 ${esc(nt)}</span>`:'',`<span class="an-acts"><button class="btn sm" onclick="event.stopPropagation();anNote('${id}','${k}')">📝 ${nt?L('改備註','Edit'):L('備註','Note')}</button><button class="btn sm ${isD?'':'pri'}" onclick="event.stopPropagation();anDone('${id}','${k}')">${isD?'↩ '+L('改回','Reopen'):'✔ '+L('處理完成','Done')}</button></span>`];x._click=`openOrder('${id}')`;return x}))+(list.length>300?`<p class="small muted">+${list.length-300} · ${L('請用上面篩選縮小範圍或匯出','narrow with filters or export')}</p>`:'');
-   out.push(`<details class="panel an-blk" ${OC.an===k||(!OC.an&&out.length<2&&open.length)?'open':''}><summary><span class="st ${open.length?(cls==='crit'?'crit':cls==='info'?'info':'warn'):'good'}">${open.length}</span> <b>${esc(L(l[0],l[1]))}</b>${done.length?` <span class="small muted">${L('已處理 ','handled ')}${done.length}</span>`:''} <button class="btn sm" style="margin-left:8px" onclick="event.preventDefault();ocPick('an','${k}','list')">${L('在清單只看這類','Show only these in list')}</button></summary>`+(open.length?tb(open):`<p class="small muted">✅ ${L('這類都處理完了','All handled')}</p>`)+(done.length?`<details class="mt-det"><summary class="small">✔ ${L('已處理','Handled')} (${done.length})</summary>${tb(done)}</details>`:'')+`</details>`) });
+   out.push(`<details class="panel an-blk" ${ocArr(OC.an).includes(k)||(!ocArr(OC.an).length&&out.length<2&&open.length)?'open':''}><summary><span class="st ${open.length?(cls==='crit'?'crit':cls==='info'?'info':'warn'):'good'}">${open.length}</span> <b>${esc(L(l[0],l[1]))}</b>${done.length?` <span class="small muted">${L('已處理 ','handled ')}${done.length}</span>`:''} <button class="btn sm" style="margin-left:8px" onclick="event.preventDefault();ocPick('an','${k}','list')">${L('在清單只看這類','Show only these in list')}</button></summary>`+(open.length?tb(open):`<p class="small muted">✅ ${L('這類都處理完了','All handled')}</p>`)+(done.length?`<details class="mt-det"><summary class="small">✔ ${L('已處理','Handled')} (${done.length})</summary>${tb(done)}</details>`:'')+`</details>`) });
   return out.length?`<p class="small muted">${L('每張單每類異常只列一次。「📝 備註」寫原因或處理方式，「✔ 處理完成」移到已處理；都存在訂單的備註／標籤，會同步雲端。','Each order appears once per exception type. Notes and “done” are stored in the order notes/tags and synced.')}</p>`+out.join(''):`<p class="note">✅ ${L('這個範圍沒有異常。','No exceptions in this range.')}</p>` }
  const _roc=RENDER.ordercenter;
  RENDER.ordercenter=function(){
@@ -5185,31 +5194,31 @@ async function syncTpl(man){
   let h=base.slice(0,i1).replace('<button class="btn sm" onclick="loadChain(true)"',liveChipHTML()+'<button class="btn sm" onclick="loadChain(true)"').replace('<button class="btn sm" onclick="exportOC()">','<a class="btn sm" href="#smart-import">📥 '+L('匯入 ERP 檔','Import ERP file')+'</a><button class="btn sm" onclick="exportOC()">⬇ ');
   const custs=[...new Set(all.map(r=>r.cust).filter(Boolean))].sort(); const types=[...new Set(all.map(r=>r.ptype))];
   h+=`<div class="panel oc-filters"><input class="inp" id="ocq" value="${esc(OC.q)}" placeholder="${L('搜尋 PO／款號／自編單號／客戶','Search PO / style / order no / customer')}" oninput="clearTimeout(window._ocT);window._ocT=setTimeout(()=>ocSet('q',this.value.trim()),300)">
-   <select class="inp" onchange="ocSet('cust',this.value)">${opt('',L('全部客戶','All customers'),OC.cust)}${custs.map(c=>opt(c,c,OC.cust)).join('')}</select>
-   <select class="inp" onchange="ocSet('ptype',this.value)">${opt('',L('全部品類','All categories'),OC.ptype)}${PTYPE.map(p=>p[0]).concat(['OTHER']).filter(k=>types.includes(k)).map(k=>opt(k,ptName(k),OC.ptype)).join('')}</select>
-   <select class="inp" onchange="ocSet('st',this.value)">${opt('',L('全部狀態','All status'),OC.st)}${opt('open',L('未結','Open'),OC.st)}${opt('late',L('逾期','Late'),OC.st)}${opt('closed',L('已結','Closed'),OC.st)}</select>
-   <select class="inp" onchange="ocSet('chk',this.value)">${opt('',L('客戶 PO：全部','PO check: all'),OC.chk)}${opt('ok',L('相符','matches'),OC.chk)}${opt('diff',L('有差異','differs'),OC.chk)}${opt('nostyle',L('款對不上','style not matched'),OC.chk)}${opt('missing',L('缺客戶 PO 檔','no PO file'),OC.chk)}</select>
-   <select class="inp" onchange="ocSet('an',this.value)">${opt('',L('異常：全部','Exceptions: all'),OC.an)}${opt('any',L('有任何待處理異常','any open exception'),OC.an)}${ANOM.map(a=>opt(a[0],L(a[1][0],a[1][1]),OC.an)).join('')}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="oc-cust" onchange="ocMulti('cust',this)">${optM('',L('全部客戶','All customers'),OC.cust)}${[...new Set([...custs,...ocArr(OC.cust)])].map(c=>optM(c,c,OC.cust)).join('')}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="oc-ptype" onchange="ocMulti('ptype',this)">${optM('',L('全部品類','All categories'),OC.ptype)}${PTYPE.map(p=>p[0]).concat(['OTHER']).filter(k=>types.includes(k)||ocArr(OC.ptype).includes(k)).map(k=>optM(k,ptName(k),OC.ptype)).join('')}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="oc-st" onchange="ocMulti('st',this)">${optM('',L('全部狀態','All status'),OC.st)}${optM('open',L('未結','Open'),OC.st)}${optM('late',L('逾期','Late'),OC.st)}${optM('closed',L('已結','Closed'),OC.st)}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="oc-chk" onchange="ocMulti('chk',this)">${optM('',L('客戶 PO：全部','PO check: all'),OC.chk)}${optM('ok',L('相符','matches'),OC.chk)}${optM('diff',L('有差異','differs'),OC.chk)}${optM('nostyle',L('款對不上','style not matched'),OC.chk)}${optM('missing',L('缺客戶 PO 檔','no PO file'),OC.chk)}</select>
+   <select class="inp" multiple data-vrt-multi data-vrt-key="oc-an" onchange="ocMulti('an',this)">${optM('',L('異常：全部','Exceptions: all'),OC.an)}${optM('any',L('有任何待處理異常','any open exception'),OC.an)}${ANOM.map(a=>optM(a[0],L(a[1][0],a[1][1]),OC.an)).join('')}</select>
    <select class="inp" onchange="ocSet('sort',this.value)">${opt('delivery',L('交期 新→舊','Delivery, newest'),OC.sort)}${opt('order_date',L('訂單日 新→舊','Order date, newest'),OC.sort)}${opt('cust',L('客戶','Customer'),OC.sort)}${opt('style',L('款號','Style'),OC.sort)}${opt('open',L('未交量 多→少','Open qty, most'),OC.sort)}${opt('qty',L('訂單量 多→少','Order qty, most'),OC.sort)}${opt('anom',L('異常多→少','Most exceptions'),OC.sort)}</select>
-   ${OC.cust||OC.ptype||OC.st||OC.chk||OC.an||OC.q?`<button class="btn sm" onclick="['cust','ptype','st','chk','an','q'].forEach(k=>OC[k]='');ocSet('page',0)">✕ ${L('清除條件','Clear')}</button>`:''}</div>`;
+   ${['cust','ptype','st','chk','an'].some(k=>ocArr(OC[k]).length)||OC.q?`<button class="btn sm" onclick="['cust','ptype','st','chk','an','q'].forEach(k=>OC[k]='');ocSet('page',0)">✕ ${L('清除條件','Clear')}</button>`:''}</div>`;
   const B=baseRows(all);
   h+=pnHTML(K,{dates:B.map(r=>dOf(r,f)).filter(Boolean),fields:FLD.map(([v,l])=>[v,L(l[0],l[1])]),hint:L('只算選定期間','selected period only')});
   let rows=B.filter(r=>inRg(dOf(r,f),R)); rows.forEach(r=>{r._an=ocAnom(r); if(r._an.length){const d=anDoneSet(r); r._ano=r._an.filter(k=>!d.has(k))} else r._ano=r._an});
   const prev=R.all?null:(()=>{const Rp=Object.assign({},rngFor(st.pt,addDs(R.from,-1))); const td=today(); if(td>=R.from&&td<=R.to){ const days=Math.round((D_(td)-D_(R.from))/864e5); const lim=addDs(Rp.from,days); if(lim<Rp.to)Rp.to=lim; Rp.ytd=1 } window._ocPrevYtd=!!Rp.ytd; return B.filter(r=>inRg(dOf(r,f),Rp))})();
-  const rowsAll=rows; if(OC.an)rows=rows.filter(r=>OC.an==='any'?r._ano.length:r._ano.includes(OC.an));
+  const rowsAll=rows; if(ocArr(OC.an).length)rows=rows.filter(r=>ocAnOk(r._ano));
   rows.sort(SORTS[OC.sort]||SORTS.delivery); window.OC_LAST=rows.map(r=>r.ids[0]); window.OC_ROWS=rows;
   /* 重點＋圖表 */
   const kn=keynote(rowsAll,B,prev,R,st,f);
   h+=`<details class="panel oc-kn" ${OC.kn!==false?'open':''} ontoggle="OC.kn=this.open;LS.set('psjerp_oc',OC)"><summary>💡 ${L('重點摘要與圖表','Key notes & charts')}</summary><ul class="kn-list">${kn.map(x=>`<li>${x}</li>`).join('')}</ul>${charts(rowsAll,B,R,st,f)}</details>`;
   /* KPI */
   const tq=sum(rows,'qty'), ts=sum(rows,r=>r.ship.qty), tf=sum(rows,'fg_qty'), to=sum(rows,r=>Math.max(0,r.open_qty||0)), tw=sum(rows,sewQ), late=rows.filter(r=>r.status==='late').length, an=rows.filter(r=>r._ano.length).length;
-  h+=`<div class="kpis" style="margin:12px 0">${kpi(L('款／PO','Style / PO'),fmt(rows.length),'',late?L('逾期 ','late ')+late:'',late?'warn':'')}${kpi(L('訂單量','Order qty'),fmt(tq),'',money(sum(rows,amtOf)))}${kpi(L('已縫','Sewn'),fmt(tw),'',pct(tw,tq))}${kpi(L('已入庫','FG received'),fmt(tf),'',pct(tf,tq),tf>tq*1.1?'warn':'')}${kpi(L('已出貨','Shipped'),fmt(ts),'',pct(ts,tq))}${kpi(L('未交','Open'),fmt(to),'',to?'':L('全部出完','all shipped'),to?'warn':'good')}<button class="kpi ${an?'warn':'good'}" onclick="ocPick('an','${OC.an||''}','anom')" style="text-align:left;cursor:pointer"><div class="l">⚠ ${L('異常待處理','Open exceptions')}</div><div class="v num">${fmt(an)}</div><div class="d">${L('點看清單','view list')}</div></button></div>`;
+  h+=`<div class="kpis" style="margin:12px 0">${kpi(L('款／PO','Style / PO'),fmt(rows.length),'',late?L('逾期 ','late ')+late:'',late?'warn':'')}${kpi(L('訂單量','Order qty'),fmt(tq),'',money(sum(rows,amtOf)))}${kpi(L('已縫','Sewn'),fmt(tw),'',pct(tw,tq))}${kpi(L('已入庫','FG received'),fmt(tf),'',pct(tf,tq),tf>tq*1.1?'warn':'')}${kpi(L('已出貨','Shipped'),fmt(ts),'',pct(ts,tq))}${kpi(L('未交','Open'),fmt(to),'',to?'':L('全部出完','all shipped'),to?'warn':'good')}<button class="kpi ${an?'warn':'good'}" onclick="ocPick('view','anom','anom')" style="text-align:left;cursor:pointer"><div class="l">⚠ ${L('異常待處理','Open exceptions')}</div><div class="v num">${fmt(an)}</div><div class="d">${L('點看清單','view list')}</div></button></div>`;
   /* 檢視 */
   const V=[['list','📋',L('清單','List')],['cust','👥',L('依客戶','By customer')],['type','🏷️',L('依品類','By category')],['trend','📅',L('日週月年報表','Period report')],['anom','⚠️',L('異常','Exceptions')+(an?` (${an})`:'')]];
   h+=`<div class="seg oc-views" role="tablist">${V.map(([v,ic,l])=>`<button class="${OC.view===v?'on':''}" onclick="ocSet('view','${v}')">${ic} ${esc(l)}</button>`).join('')}</div>`;
   if(OC.view==='cust')h+=grpView(rows,r=>r.cust,L('客戶','Customer'),{f:'cust',name:k=>k});
   else if(OC.view==='type')h+=grpView(rows,r=>r.ptype,L('品類','Category'),{f:'ptype',name:k=>ptName(k)});
-  else if(OC.view==='trend')h+=trendView(B.filter(r=>!OC.an||(OC.an==='any'?ocAnom(r).length:ocAnom(r).includes(OC.an))),R,st,f);
+  else if(OC.view==='trend')h+=trendView(B.filter(r=>ocAnOk(ocAnom(r))),R,st,f);
   else if(OC.view==='anom')h+=anomView(rowsAll);
   else { const n0=Math.min(rows.length,80);
    h+=rows.length?`<div class="tbl-wrap"><table class="t cards oc">${window.ocHeadHTML?ocHeadHTML():''}<tbody id="ocBody">${rows.slice(0,n0).map(r=>ocRowHTML(r)).join('')}</tbody></table></div><div id="ocMore" class="cont-more" data-n="${n0}">${rows.length>n0?`⬇ ${L('往下捲自動載入更多','Scroll for more')} · ${n0} / ${fmt(rows.length)}`:`${fmt(rows.length)} ${L('列，全部顯示','rows, all shown')}`}</div>`:`<p class="note">${L('這個範圍沒有訂單。','No orders in this range.')}</p>`;
@@ -5782,21 +5791,21 @@ ${isDark()?'img,video,picture{filter:invert(1) hue-rotate(180deg)}':''}`; }
    h+=`<h3>${L('訂單總表 × ERP（依客戶）','Statistics × ERP by customer')}</h3>`+tbl('cr_sum',[[L('客戶','Customer')],[L('PO 數','POs'),1],[L('報表訂單量','Report qty'),1],[L('ERP 同 PO','ERP same POs'),1],[L('差','Δ'),1],[L('報表已出貨','Report shipped'),1],[L('ERP 已出貨','ERP shipped'),1],[L('差','Δ'),1],[L('要查','Check'),1],[L('ERP 未結報表沒列','ERP open, not listed'),1]],[...G.values()].map(x=>{const m=mi.get(x.G)||{n:0,q:0};const r=[`<b>${esc(x.G)}</b>`,fmt(x.n),N(x.sq),N(x.eq),dN(x.sq-x.eq),N(x.ss),N(x.es),dN(x.ss-x.es),x.bad?`<span class="st crit">${x.bad}</span>`:'—',m.n?`${m.n} ${L('張','POs')} · ${fmt(m.q)}`:'—'];r._k=`CR.cust='${jsq(x.G)}';crView('stat')`;return r})) }
   return h }
  function viewStat(C){ if(!C.stat)return `<p class="note">${L('還沒有訂單總表。按上面「匯入報表」選 ALL CUSTOMER STATISTICS，或「讀生產平台」。','No statistics yet.')}</p>`;
-  let P=C.stat.pos; const Gs=[...new Set(P.map(p=>p.G))]; if(CR.cust)P=P.filter(p=>p.G===CR.cust); if(CR.jf)P=P.filter(p=>p.cls===CR.jf);
-  return `<div class="panel oc-filters"><select class="inp" onchange="CR.cust=this.value;rerender()">${opt('',L('全部客戶','All customers'),CR.cust)}${Gs.map(g=>opt(g,g,CR.cust)).join('')}</select><select class="inp" onchange="CR.jf=this.value;rerender()">${opt('',L('全部判定','All'),CR.jf)}${opt('bad',L('🔴 要查','🔴 check'),CR.jf)}${opt('warn',L('🟡 漏列／沒更新','🟡 missing / stale'),CR.jf)}${opt('grey',L('⚪ 只列部分（正常）','⚪ partial (ok)'),CR.jf)}${opt('ok',L('🟢 相符','🟢 match'),CR.jf)}</select><span class="small muted">${fmt(P.length)} ${L('張','POs')}</span></div>`
+  let P=C.stat.pos; const Gs=[...new Set(P.map(p=>p.G))]; if(ocArr(CR.cust).length)P=P.filter(p=>ocArr(CR.cust).includes(String(p.G))); if(ocArr(CR.jf).length)P=P.filter(p=>ocArr(CR.jf).includes(String(p.cls)));
+  return `<div class="panel oc-filters"><select class="inp" multiple data-vrt-multi data-vrt-key="cr-cust" onchange="CR.cust=[...this.selectedOptions].map(o=>o.value).filter(Boolean);rerender()">${optM('',L('全部客戶','All customers'),CR.cust)}${[...new Set([...Gs.map(String),...ocArr(CR.cust)])].map(g=>optM(g,g,CR.cust)).join('')}</select><select class="inp" multiple data-vrt-multi data-vrt-key="cr-jf" onchange="CR.jf=[...this.selectedOptions].map(o=>o.value).filter(Boolean);rerender()">${optM('',L('全部判定','All'),CR.jf)}${optM('bad',L('🔴 要查','🔴 check'),CR.jf)}${optM('warn',L('🟡 漏列／沒更新','🟡 missing / stale'),CR.jf)}${optM('grey',L('⚪ 只列部分（正常）','⚪ partial (ok)'),CR.jf)}${optM('ok',L('🟢 相符','🟢 match'),CR.jf)}</select><span class="small muted">${fmt(P.length)} ${L('張','POs')}</span></div>`
    +tbl('cr_stat',[[L('客戶','Customer')],[L('報表 PO','Report PO')],[L('ERP PO','ERP PO')],[L('PO 日期','PO date')],[L('列數','Lines'),1],[L('報表訂單量','Report qty'),1],[L('ERP 訂單量','ERP qty'),1],[L('差','Δ'),1],[L('報表已出貨','Report shipped'),1],[L('ERP 已出貨','ERP shipped'),1],[L('差','Δ'),1],[L('ERP 結案','ERP closed')],[L('判定','Result')]],P.map(p=>{const r=[esc(p.G),`<span class="mono">${esc(p.po)}</span>`,`<span class="mono small">${esc(p.epo||'—')}</span>`,esc(p.podate||p.eod),fmt(p.lines),N(p.sq),N(p.eq),p.eq==null?'—':dN(p.sq-p.eq),N(p.ss),N(p.es),p.es==null?'—':dN(p.ss-p.es),p.closed==null?'':p.closed?L('是','yes'):L('否','no'),`<span class="small">${esc(p.judge)}</span>`];r._c=CLS[p.cls];const o=p.pks[0]&&erpIdx().ov.find(x=>nk(x.po_no)===p.pks[0]);if(o)r._k=`openOrder('${o.id}')`;return r})) }
- function viewMiss(C){ if(!C.stat)return viewStat(C); const M=C.stat.miss.filter(m=>!CR.cust||m.G===CR.cust);
+ function viewMiss(C){ if(!C.stat)return viewStat(C); const M=C.stat.miss.filter(m=>!ocArr(CR.cust).length||ocArr(CR.cust).includes(String(m.G)));
   return `<p class="small muted">${L('ERP 還沒結案、但訂單總表沒列的 PO。2024 年以前的舊單（Blanket／庫存單）請跟業務確認是否取消，再在 ERP 結案，不然 ERP 未交量會虛胖。','ERP POs still open but not in the statistics report. Old blanket/stock POs should be confirmed and closed in the ERP.')}${C.stat.old?` ${L('另外還有 ','Plus ')}<b>${C.stat.old}</b>${L(' 張 2022 年以前的單在 ERP 一直沒結案（沒列在下面）。',' pre-2022 POs still open in the ERP (not listed).')}`:''}</p>`
    +tbl('cr_miss',[[L('客戶','Customer')],['PO'],[L('接單日','Ordered')],[L('交期','Delivery')],[L('款號','Styles')],[L('訂單量','Qty'),1],[L('已出貨','Shipped'),1],[L('未交','Open'),1]],M.map(m=>{const r=[esc(m.G),`<span class="mono">${esc(m.po)}</span>`,esc(m.od),esc(m.dl||''),`<span class="small">${esc([...m.styles].slice(0,6).join('、'))}</span>`,fmt(m.qty),fmt(m.ship),fmt(Math.max(0,m.qty-m.ship))];r._c=m.od<'2025'?'cr-warn':'';const o=erpIdx().ov.find(x=>nk(x.po_no)===m.pk);if(o)r._k=`openOrder('${o.id}')`;return r})) }
- function viewShip(C){ if(!C.ship)return `<p class="note">${L('還沒有月出貨排程。','No shipping schedule yet.')}</p>`; const R=C.ship.rows.filter(r=>!CR.cust||r.G===CR.cust);
+ function viewShip(C){ if(!C.ship)return `<p class="note">${L('還沒有月出貨排程。','No shipping schedule yet.')}</p>`; const R=C.ship.rows.filter(r=>!ocArr(CR.cust).length||ocArr(CR.cust).includes(String(r.G)));
   return `<p class="small muted">${L('ERP 日期是出貨單（DO）日期，通常比排程的週六晚 1–8 天。排程件數是預估、ERP 是實出。','ERP date = delivery order date; usually 1–8 days after the scheduled Saturday.')}</p>`
    +tbl('cr_ship',[[L('月份','Month')],[L('排程日','Date')],[L('客戶','Customer')],[L('方式','Mode')],[L('排程件數','Sched. pcs'),1],[L('箱數','Ctns'),1],[L('ERP 出貨單','ERP DO')],[L('ERP 日期','ERP date')],[L('ERP 件數','ERP pcs'),1],[L('差','Δ'),1],[L('判定','Result')]],R.map(r=>{const x=[esc(r.month),esc(r.date),esc(r.cust),esc(r.mode),N(r.pcs),N(r.ctn),`<span class="mono small">${esc(r.dos||'—')}</span>`,esc(r.edate||''),N(r.ep),r.ep==null||r.pcs==null?'—':dN(r.pcs-r.ep),esc(r.st)];x._c=CLS[r.cls];return x}))
-   +`<h3 style="margin-top:16px">${L('ERP 有出貨、排程沒列（100 件以上）','ERP shipments not in the schedule (≥100 pcs)')}</h3>`+tbl('cr_extra',[[L('客戶','Customer')],[L('ERP 日期','Date')],[L('出貨單','DO')],[L('件數','Pcs'),1]],C.ship.extra.filter(x=>!CR.cust||x.G===CR.cust).map(x=>[esc(x.G),esc(x.d),`<span class="mono">${esc(x.bl)}</span>`,fmt(x.qty)])) }
+   +`<h3 style="margin-top:16px">${L('ERP 有出貨、排程沒列（100 件以上）','ERP shipments not in the schedule (≥100 pcs)')}</h3>`+tbl('cr_extra',[[L('客戶','Customer')],[L('ERP 日期','Date')],[L('出貨單','DO')],[L('件數','Pcs'),1]],C.ship.extra.filter(x=>!ocArr(CR.cust).length||ocArr(CR.cust).includes(String(x.G))).map(x=>[esc(x.G),esc(x.d),`<span class="mono">${esc(x.bl)}</span>`,fmt(x.qty)])) }
  function viewVol(C){ if(!C.vol)return `<p class="note">${L('還沒有年度訂單量。生產平台沒有這份，請按「匯入報表」選 3-VRT-CUSTOMER YEARLY ORDER VOLUME（.xlsb 也可以）。','No yearly volume yet — import the file here.')}</p>`;
-  const Y=C.vol.Y.filter(y=>!CR.cust||y.G===CR.cust);
+  const Y=C.vol.Y.filter(y=>!ocArr(CR.cust).length||ocArr(CR.cust).includes(String(y.G)));
   return `<p class="small muted">${L('ERP＝依接單日的月份加總；ADI 的 CMT 代工單另列（年度表通常不算）。月份常差一個月是兩邊日期不同，以年總量為準。','ERP = order-date month; ADI CMT orders shown separately.')}</p>`
    +tbl('cr_vol',[[L('客戶','Customer')],[L('年','Year')],[L('年度表','Volume file'),1],[L('ERP 接單','ERP'),1],[L('其中 CMT','of which CMT'),1],[L('ERP 扣 CMT','ERP excl. CMT'),1],[L('差','Δ'),1],[L('差 %','Δ %'),1]],Y.map(y=>{const e=y.e-y.c, d=y.v-e;const r=[esc(y.G),esc(y.y),N(y.v),N(y.e),y.c?fmt(y.c):'—',N(e),dN(d),e?fmt(d/e*100,1)+'%':'—'];r._c=Math.abs(d)>Math.max(5000,0.1*e)?'cr-bad':Math.abs(d)>1000?'cr-warn':'';return r}))
-   +`<h3 style="margin-top:16px">${L('月份差 1,000 件以上','Monthly differences ≥ 1,000')}</h3>`+tbl('cr_volm',[[L('客戶','Customer')],[L('月份','Month')],[L('年度表','Volume'),1],[L('ERP（扣 CMT）','ERP'),1],[L('差','Δ'),1]],C.vol.M.filter(m=>!CR.cust||m.G===CR.cust).map(m=>[esc(m.G),esc(m.m),fmt(m.v),fmt(m.e),dN(m.v-m.e)]))
+   +`<h3 style="margin-top:16px">${L('月份差 1,000 件以上','Monthly differences ≥ 1,000')}</h3>`+tbl('cr_volm',[[L('客戶','Customer')],[L('月份','Month')],[L('年度表','Volume'),1],[L('ERP（扣 CMT）','ERP'),1],[L('差','Δ'),1]],C.vol.M.filter(m=>!ocArr(CR.cust).length||ocArr(CR.cust).includes(String(m.G))).map(m=>[esc(m.G),esc(m.m),fmt(m.v),fmt(m.e),dN(m.v-m.e)]))
    +`<h3 style="margin-top:16px">${L('年度表沒有、但 ERP 有接單的客戶（2024 起）','ERP customers missing from the volume file (2024+)')}</h3>`+tbl('cr_volx',[[L('ERP 客戶','Customer')],[L('接單量','Qty'),1],[L('PO 數','POs'),1],[L('款名','Names')]],C.vol.others.map(x=>[esc(x.G),fmt(x.q),fmt(x.po.size),`<span class="small">${esc([...x.nm].join('、'))}</span>`])) }
  function issues(C){ const out=[]; [['stat',C.S,'訂單總表'],['ship',C.P,'月出貨排程'],['vol',C.V,'年度訂單量']].forEach(([t,X,nm])=>{ if(X&&X.src==='local')(X.checks||[]).forEach(c=>out.push([nm].concat(c))) });
   if(C.stat){ const nf=C.stat.pos.filter(p=>!p.pks.length); nf.forEach(p=>out.push(['訂單總表',p.G+' PO '+p.po,fmt(p.sq)+' 件，ERP 沒有','ERP 還沒建單或 PO 號錯','請 PC 在 ERP 建單'])) }
@@ -5816,7 +5825,7 @@ ${isDark()?'img,video,picture{filter:invert(1) hue-rotate(180deg)}':''}`; }
   if(!(C.S||C.P||C.V))return h+`<div class="note">${CR.busy?L('⏳ 讀取生產平台雲端…','⏳ reading production cloud…'):L('三份都還沒有。按「匯入報表」選檔案（可以一次選三個），或「讀生產平台」。','Nothing yet — import the files or read PROD.')}</div>`;
   const V=[['sum','💡',L('總覽','Summary')],['stat','📋',L('訂單總表對照','Statistics × ERP')],['miss','📂',L('ERP 未結報表沒列','ERP open, not listed')],['ship','🚢',L('出貨排程對照','Schedule × ERP')],['vol','📅',L('年度訂單量對照','Volume × ERP')],['iss','⚠️',L('報表本身問題','Report issues')]];
   h+=`<div class="seg oc-views">${V.map(([v,ic,l])=>`<button class="${CR.view===v?'on':''}" onclick="crView('${v}')">${ic} ${esc(l)}</button>`).join('')}</div>`;
-  if(CR.view!=='sum'&&CR.view!=='iss'){ const Gs=[...new Set([].concat(C.stat?C.stat.pos.map(p=>p.G):[],C.ship?C.ship.rows.map(r=>r.G):[],C.vol?C.vol.Y.map(y=>y.G):[]))].sort(); if(CR.view!=='stat')h+=`<div class="panel oc-filters"><select class="inp" onchange="CR.cust=this.value;rerender()">${opt('',L('全部客戶','All customers'),CR.cust)}${Gs.map(g=>opt(g,g,CR.cust)).join('')}</select></div>` }
+  if(CR.view!=='sum'&&CR.view!=='iss'){ const Gs=[...new Set([].concat(C.stat?C.stat.pos.map(p=>p.G):[],C.ship?C.ship.rows.map(r=>r.G):[],C.vol?C.vol.Y.map(y=>y.G):[]))].sort(); if(CR.view!=='stat')h+=`<div class="panel oc-filters"><select class="inp" multiple data-vrt-multi data-vrt-key="cr-cust" onchange="CR.cust=[...this.selectedOptions].map(o=>o.value).filter(Boolean);rerender()">${optM('',L('全部客戶','All customers'),CR.cust)}${[...new Set([...Gs.map(String),...ocArr(CR.cust)])].map(g=>optM(g,g,CR.cust)).join('')}</select></div>` }
   h+=({sum:viewSum,stat:viewStat,miss:viewMiss,ship:viewShip,vol:viewVol,iss:viewIss}[CR.view]||viewSum)(C);
   h+=`<p class="small muted" style="margin-top:14px">${L('顏色：紅＝要查　黃＝漏列或沒更新　灰＝只列部分（正常）　綠＝相符。ERP 資料只會跟 PSJERP 一樣新（訂單到 ','Colours: red = check, yellow = missing/stale, grey = partial (ok), green = match. ERP data as of ')}${esc(((DB.erpfiles||[]).filter(f=>f.rep==='cod700').map(f=>(f.range||[])[1]).sort().pop())||'—')}）。</p>`;
   return h }
