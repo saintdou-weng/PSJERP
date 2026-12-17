@@ -132,7 +132,7 @@
     if (R) det = (R.imported && R.imported.length ? '<div>✅ ' + R.imported.map(function (x) { return esc(x.file) + ' ' + fmtN(x.rows); }).join('、') + '</div>' : '') +
       (R.held && R.held.length ? R.held.map(function (h) { return '<div style="color:#dc2626">⛔ ' + esc(h.file) + '：' + esc(h.why) + '</div>'; }).join('') : '');
     return '<div class="panel mt" id="erpAutoPanel" style="border-left:5px solid ' + c + '"><h2 style="margin:0 0 6px">🤖 ERP 自動匯入</h2>' +
-      '<p class="small muted" style="margin:0 0 6px">公司電腦每週三 08:00 從 ERP 資料庫匯出後，自動打開這頁、讀 ERP_export、核對無誤才匯入並上雲端、發 Telegram 摘要。核對不符或筆數變少的檔不會匯入，會另外通知。</p>' +
+      '<p class="small muted" style="margin:0 0 6px">公司電腦每週三、週五 08:00 從 ERP 資料庫匯出後（假日關機時，開機後自動補跑），自動打開這頁、讀 ERP_export、核對無誤才匯入並上雲端、發 Telegram 摘要。核對不符或筆數變少的檔不會匯入，會另外通知。</p>' +
       '<div class="small">資料夾：<b>' + esc(s.folder || '未連接') + '</b>　上次執行：' + esc(s.last || s.lastTry || '—') + '</div>' +
       '<div style="margin:6px 0;color:' + c + ';font-weight:600">' + esc(s.msg || '') + '</div>' + det +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="erpAutoConn">📂 連接 ERP_export 資料夾</button><button class="btn pri" id="erpAutoRun">▶ 立即自動匯入一次</button><button class="btn" id="erpAutoFix" title="把 U1016、N 最近 3 天的檔全部重新核對一次：和雲端不同的（例如被舊檔蓋掉的）換回這次匯出的版本">🔁 用最新匯出重新校正</button></div></div>';
