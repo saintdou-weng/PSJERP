@@ -34,11 +34,11 @@
 
   /* 判斷哪些檔可以自動確認；其餘標 skip 並寫原因 */
   function gate() {
-    var ok = [], held = [], same = [];
+    var ok = [], held = [], same = [], other = [];
     (IMPQ || []).forEach(function (q) {
       if (q.done) return;
       if (q.err) { held.push({ file: q.file, why: '讀取失敗：' + q.err }); return; }
-      if (!q.P) { q.skip = true; held.push({ file: q.file, why: '不是已知的 ERP 報表，沒有自動匯入' }); return; }
+      if (!q.P) { q.skip = true; other.push(q.file); return; }
       var bad = (q.P.checks || []).filter(function (c) { return c.ok === false; });
       if (bad.length) { q.skip = true; held.push({ file: q.file, why: '核對不符：' + bad.map(function (c) { return c.msg; }).join('；') }); return; }
       var rows = q.P.rows.length, old = q.existing && q.existing.rows;
@@ -48,7 +48,7 @@
       if (!rows) { q.skip = true; held.push({ file: q.file, why: '0 筆' }); return; }
       q.skip = false; ok.push(q);
     });
-    return { ok: ok, held: held, same: same };
+    return { ok: ok, held: held, same: same, other: other };
   }
 
   async function notify(text) {
@@ -78,13 +78,21 @@
       var perm = await dir.queryPermission({ mode: 'read' });
       if (perm !== 'granted' && opts.user) perm = await dir.requestPermission({ mode: 'read' });
       if (perm !== 'granted') { var e = new Error('資料夾讀取權限需要再按一次允許（按「▶ 立即自動匯入一次」，Chrome 問的時候選「每次造訪都允許」）'); e.perm = true; throw e; }
-      var all = await listFiles(dir, '', 0, []);
-      var seen = (await kvGet('seen')) || {}, files = [], sig = {};
+      /* 2026-12-17 修正：只看匯出程式寫的兩個子資料夾 U1016、N，而且只看最近 3 天內產生的檔；
+         ERP_export 根目錄和其他舊檔、log 檔一律不碰（第一次把整個資料夾都匯入，舊檔蓋掉了新資料）。 */
+      var all = (await listFiles(dir, '', 0, [])).filter(function (x) { return /^(U1016|N)\/[^/]+$/i.test(x.path); });
+      var seen = (await kvGet('seen')) || {}, files = [], sig = {}, cutoff = Date.now() - 3 * 864e5, recent = [];
       for (var i = 0; i < all.length; i++) {
-        var f = await all[i].h.getFile(); var k = all[i].path, v = f.size + '|' + f.lastModified; sig[k] = v;
-        if (opts.all || seen[k] !== v) files.push(new File([f], f.name, { type: f.type, lastModified: f.lastModified }));
+        var f = await all[i].h.getFile(); if (f.lastModified < cutoff) continue;
+        recent.push({ path: all[i].path, f: f });
       }
-      if (!files.length) { s = state(); s.last = now(); s.msg = '沒有新的 ERP 檔（' + all.length + ' 個檔都和上次相同）'; s.level = 'ok'; saveState(s); paint(); return { ok: true, n: 0 }; }
+      /* 同一個檔名只取最新的 */
+      var byName = {}; recent.forEach(function (x) { var n = x.f.name.toLowerCase(); if (!byName[n] || byName[n].f.lastModified < x.f.lastModified) byName[n] = x; });
+      Object.keys(byName).forEach(function (n) { var x = byName[n], v = x.f.size + '|' + x.f.lastModified; sig[x.path] = v;
+        if (opts.all || seen[x.path] !== v) files.push(new File([x.f], x.f.name, { type: x.f.type, lastModified: x.f.lastModified })); });
+      /* 依時間由舊到新排：同一份報表（同範圍）有兩個檔時，最新的最後進佇列、留下來 */
+      files.sort(function (a, b) { return a.lastModified - b.lastModified; });
+      if (!files.length) { s = state(); s.last = now(); s.msg = '沒有新的 ERP 檔（U1016、N 最近 3 天的 ' + Object.keys(byName).length + ' 個檔都和上次相同）'; s.level = 'ok'; saveState(s); paint(); return { ok: true, n: 0 }; }
       IMPQ = (IMPQ || []).filter(function (q) { return q.done; });
       await handleFiles(files);
       var G = gate();
@@ -96,9 +104,9 @@
       if (synced) await kvSet('seen', seen);
       s = state(); s.last = now();
       s.result = { imported: G.ok.map(function (q) { return { file: q.file, rows: q.P.rows.length }; }), held: G.held, same: G.same.length, synced: synced };
-      s.msg = '自動匯入 ' + G.ok.length + ' 個檔' + (G.same.length ? '，' + G.same.length + ' 個和雲端相同略過' : '') + (G.held.length ? '，擋下 ' + G.held.length + ' 個' : '') + (synced ? '，已上雲端' : '，⚠️ 雲端上傳沒完成');
+      s.msg = '自動匯入 ' + G.ok.length + ' 個檔' + (G.same.length ? '，' + G.same.length + ' 個和雲端相同略過' : '') + (G.other.length ? '，' + G.other.length + ' 個非 ERP 報表不處理' : '') + (G.held.length ? '，擋下 ' + G.held.length + ' 個' : '') + (synced ? '，已上雲端' : '，⚠️ 雲端上傳沒完成');
       s.level = G.held.length || !synced ? 'warn' : 'ok'; saveState(s); paint();
-      if (G.held.length || !synced) await notify('⚠️ ERP 自動匯入（' + now() + '）\n' + (G.ok.length ? '✅ 已匯入 ' + G.ok.length + ' 個檔\n' : '') + G.held.map(function (h) { return '⛔ ' + h.file + '：' + h.why; }).join('\n') + (synced ? '' : '\n⚠️ 雲端上傳沒有完成，請打開 PSJERP 按「全部同步」') + '\n被擋下的檔沒有匯入，請打開 PSJERP「收件匣・匯入」查看。');
+      if (G.held.length || !synced) await notify('⚠️ ERP 自動匯入（' + now() + '）\n' + (G.ok.length ? '✅ 已匯入 ' + G.ok.length + ' 個檔\n' : '') + G.held.slice(0, 10).map(function (h) { return '⛔ ' + h.file + '：' + h.why; }).join('\n') + (G.held.length > 10 ? '\n…另 ' + (G.held.length - 10) + ' 個' : '') + (synced ? '' : '\n⚠️ 雲端上傳沒有完成，請打開 PSJERP 按「全部同步」') + '\n被擋下的檔沒有匯入，請打開 PSJERP「收件匣・匯入」查看。');
       return { ok: true, n: G.ok.length, held: G.held.length, synced: synced };
     } catch (err) {
       s = state(); s.msg = String(err.message || err); s.level = 'err'; saveState(s); paint();
@@ -127,7 +135,7 @@
       '<p class="small muted" style="margin:0 0 6px">公司電腦每週三 08:00 從 ERP 資料庫匯出後，自動打開這頁、讀 ERP_export、核對無誤才匯入並上雲端、發 Telegram 摘要。核對不符或筆數變少的檔不會匯入，會另外通知。</p>' +
       '<div class="small">資料夾：<b>' + esc(s.folder || '未連接') + '</b>　上次執行：' + esc(s.last || s.lastTry || '—') + '</div>' +
       '<div style="margin:6px 0;color:' + c + ';font-weight:600">' + esc(s.msg || '') + '</div>' + det +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="erpAutoConn">📂 連接 ERP_export 資料夾</button><button class="btn pri" id="erpAutoRun">▶ 立即自動匯入一次</button></div></div>';
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="erpAutoConn">📂 連接 ERP_export 資料夾</button><button class="btn pri" id="erpAutoRun">▶ 立即自動匯入一次</button><button class="btn" id="erpAutoFix" title="把 U1016、N 最近 3 天的檔全部重新核對一次：和雲端不同的（例如被舊檔蓋掉的）換回這次匯出的版本">🔁 用最新匯出重新校正</button></div></div>';
   }
   function paint() {
     var el = document.getElementById('erpAutoPanel');
@@ -137,6 +145,7 @@
     var a = document.getElementById('erpAutoConn'), b = document.getElementById('erpAutoRun');
     if (a) a.onclick = connect;
     if (b) b.onclick = function () { run({ user: true }); };
+    var c = document.getElementById('erpAutoFix'); if (c) c.onclick = function () { run({ user: true, all: true }); };
   }
   function mount() {
     if (!/smart-import/.test(location.hash) || document.getElementById('erpAutoPanel')) return;
