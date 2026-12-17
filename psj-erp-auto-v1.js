@@ -97,7 +97,7 @@
       await handleFiles(files);
       var G = gate(!!opts.all);  /* 重新校正：同一批也重匯，讓這次匯出的最新數值蓋回被舊檔改過的單據 */
       if (G.ok.length) confirmERPAll();
-      var synced = G.ok.length ? await waitSync(15 * 60 * 1000) : true;
+      var synced = G.ok.length ? await waitSync(60 * 60 * 1000) : true;  /* 大檔（CODK75 等）上傳可能超過 15 分鐘 */
       /* 匯入成功的檔才記成「已處理」；被擋下的下次還會再看 */
       var heldSet = {}; G.held.forEach(function (h) { heldSet[h.file] = 1; });
       Object.keys(sig).forEach(function (k) { var name = k.split('/').pop(); if (!heldSet[name]) seen[k] = sig[k]; });
@@ -106,6 +106,8 @@
       s.result = { imported: G.ok.map(function (q) { return { file: q.file, rows: q.P.rows.length }; }), held: G.held, same: G.same.length, synced: synced };
       s.msg = '自動匯入 ' + G.ok.length + ' 個檔' + (G.same.length ? '，' + G.same.length + ' 個和雲端相同略過' : '') + (G.other.length ? '，' + G.other.length + ' 個非 ERP 報表不處理' : '') + (G.held.length ? '，擋下 ' + G.held.length + ' 個' : '') + (synced ? '，已上雲端' : '，⚠️ 雲端上傳沒完成');
       s.level = G.held.length || !synced ? 'warn' : 'ok'; saveState(s); paint();
+      /* 沒等到就繼續看：之後傳完了，把訊息改成已上雲端 */
+      if (!synced) (async function () { if (await waitSync(3 * 60 * 60 * 1000)) { var z = state(); z.msg = String(z.msg || '').replace('，⚠️ 雲端上傳沒完成', '，已上雲端（' + now() + '）'); if (z.level === 'warn' && !(z.result && z.result.held && z.result.held.length)) z.level = 'ok'; if (z.result) z.result.synced = true; saveState(z); paint(); } })();
       if (G.held.length || !synced) await notify('⚠️ ERP 自動匯入（' + now() + '）\n' + (G.ok.length ? '✅ 已匯入 ' + G.ok.length + ' 個檔\n' : '') + G.held.slice(0, 10).map(function (h) { return '⛔ ' + h.file + '：' + h.why; }).join('\n') + (G.held.length > 10 ? '\n…另 ' + (G.held.length - 10) + ' 個' : '') + (synced ? '' : '\n⚠️ 雲端上傳沒有完成，請打開 PSJERP 按「全部同步」') + '\n被擋下的檔沒有匯入，請打開 PSJERP「收件匣・匯入」查看。');
       return { ok: true, n: G.ok.length, held: G.held.length, synced: synced };
     } catch (err) {
