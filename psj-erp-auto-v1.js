@@ -33,7 +33,7 @@
   }
 
   /* 判斷哪些檔可以自動確認；其餘標 skip 並寫原因 */
-  function gate() {
+  function gate(force) {
     var ok = [], held = [], same = [], other = [];
     (IMPQ || []).forEach(function (q) {
       if (q.done) return;
@@ -43,7 +43,7 @@
       if (bad.length) { q.skip = true; held.push({ file: q.file, why: '核對不符：' + bad.map(function (c) { return c.msg; }).join('；') }); return; }
       var rows = q.P.rows.length, old = q.existing && q.existing.rows;
       /* 和雲端已有的同一份一模一樣（筆數、合計都相同）→ 不用重匯 */
-      if (old === rows && JSON.stringify(q.existing.totals || {}) === JSON.stringify(q.P.meta.totals || {})) { q.skip = true; same.push(q.file); return; }
+      if (!force && old === rows && JSON.stringify(q.existing.totals || {}) === JSON.stringify(q.P.meta.totals || {})) { q.skip = true; same.push(q.file); return; }
       if (old && rows < old * 0.9) { q.skip = true; held.push({ file: q.file, why: '筆數 ' + fmtN(rows) + ' 比舊資料 ' + fmtN(old) + ' 少超過 10%' }); return; }
       if (!rows) { q.skip = true; held.push({ file: q.file, why: '0 筆' }); return; }
       q.skip = false; ok.push(q);
@@ -95,7 +95,7 @@
       if (!files.length) { s = state(); s.last = now(); s.msg = '沒有新的 ERP 檔（U1016、N 最近 3 天的 ' + Object.keys(byName).length + ' 個檔都和上次相同）'; s.level = 'ok'; saveState(s); paint(); return { ok: true, n: 0 }; }
       IMPQ = (IMPQ || []).filter(function (q) { return q.done; });
       await handleFiles(files);
-      var G = gate();
+      var G = gate(!!opts.all);  /* 重新校正：同一批也重匯，讓這次匯出的最新數值蓋回被舊檔改過的單據 */
       if (G.ok.length) confirmERPAll();
       var synced = G.ok.length ? await waitSync(15 * 60 * 1000) : true;
       /* 匯入成功的檔才記成「已處理」；被擋下的下次還會再看 */
