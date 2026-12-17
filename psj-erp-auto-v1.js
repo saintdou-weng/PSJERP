@@ -99,7 +99,7 @@
       if (G.ok.length) confirmERPAll();
       var synced = G.ok.length ? await waitSync(60 * 60 * 1000) : true;  /* 大檔（CODK75 等）上傳可能超過 15 分鐘 */
       /* 匯入成功的檔才記成「已處理」；被擋下的下次還會再看 */
-      var heldSet = {}; G.held.forEach(function (h) { heldSet[h.file] = 1; });
+      var heldSet = {}; G.held.forEach(function (h) { heldSet[h.file] = 1; }); (G.other || []).forEach(function (f) { heldSet[f] = 1; });  /* 看不懂的檔不記成「看過」：之後程式支援了會再讀 */
       Object.keys(sig).forEach(function (k) { var name = k.split('/').pop(); if (!heldSet[name]) seen[k] = sig[k]; });
       if (synced) await kvSet('seen', seen);
       s = state(); s.last = now();
