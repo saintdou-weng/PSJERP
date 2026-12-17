@@ -74,7 +74,7 @@
       return '<tr><td>' + m + '</td><td class="r">' + F(o.en) + '</td><td class="r"><b>' + F(o.eq) + '</b></td><td class="r">' + (o.aq == null ? '—' : F(o.aq)) + '</td><td class="r">' + (o.av == null ? '—' : M(o.av)) + '</td><td>' + mark + '</td></tr>';
     }).join('');
     return '<div class="panel" id="erpDerivedFG" style="border-left:5px solid #2563eb"><h2 style="margin:0 0 4px">🤖 ' + L('ERP 成品入庫月報（自動，每週三、五更新）', 'FG stock-in from ERP (auto, Wed & Fri)') + '</h2>' +
-      '<p class="hint" style="margin:0 0 8px">' + L('件數直接來自 ERP W_CST580，不用等會計寄報表；2026 年 7～10 月和會計件數逐月相同。金額目前以會計報表為準（ERP 單價來源待核對），會計報表未到的月份先只看件數。', 'Quantities straight from ERP W_CST580; Jul–Oct 2026 match accounting exactly. Value follows the accounting report for now.') + '</p>' +
+      '<p class="hint" style="margin:0 0 8px">' + L('件數直接來自 ERP W_CST580，不用等會計寄報表；會計報表到了會逐月對照件數（✅ 相同／⚠️ 差幾件）。金額目前以會計報表為準（ERP 單價來源待核對），會計報表未到的月份先只看件數。', 'Quantities straight from ERP W_CST580, checked month by month against accounting when it arrives. Value follows the accounting report for now.') + '</p>' +
       '<div class="tbl-wrap"><table class="t"><thead><tr><th>' + L('月份', 'Month') + '</th><th class="r">' + L('ERP 筆數', 'ERP rows') + '</th><th class="r">' + L('ERP 入庫件數', 'ERP qty') + '</th><th class="r">' + L('會計件數', 'Acct qty') + '</th><th class="r">' + L('會計金額', 'Acct value') + '</th><th>' + L('對照', 'Check') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
   }
 
