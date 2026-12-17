@@ -209,6 +209,13 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 .steps span{padding:3px 8px;border-radius:4px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line-2)}
 .steps span.on{background:var(--accent-soft);color:var(--accent-2);border-color:transparent;font-weight:600}
 .steps span.done{color:var(--good)}
+.sync-flow{--step:.7s}
+.sync-flow .st-chip{position:relative;transition:none;animation:syncFlowLit calc(var(--n) * var(--step)) ease-in-out infinite;animation-delay:calc(var(--i) * var(--step))}
+@keyframes syncFlowLit{0%{transform:none;box-shadow:none;filter:none}
+ 2%{transform:translateY(-5px) scale(1.08);background:var(--accent);color:var(--on-accent,#fff);border-color:var(--accent);box-shadow:0 6px 14px rgba(37,99,235,.35);filter:saturate(1.15)}
+ 5.5%{transform:translateY(-5px) scale(1.08);background:var(--accent);color:var(--on-accent,#fff);border-color:var(--accent);box-shadow:0 6px 14px rgba(37,99,235,.35);filter:saturate(1.15)}
+ 8%,100%{transform:none;box-shadow:none;filter:none}}
+@media (prefers-reduced-motion:reduce){.sync-flow .st-chip{animation:none}}
 .conf{display:grid;grid-template-columns:150px minmax(0,1fr) 60px;gap:10px;align-items:center;font-size:13px;padding:3px 0}
 
 /* ---------- telegram preview ---------- */
@@ -2381,7 +2388,8 @@ function renderSync(){
  const k='sync', st=S(k), R=rangeOf(st); const c=syncCfg();
  const flow=['Legacy ERP','READ ONLY','PSJERP Bridge','Staging','Validate','Normalize','Deduplicate','Map Keys','Compare','Google Sheets','Sync Log','Refresh VRT ERP'];
  let h=pageHead(k,`<button class="btn sm pri" onclick="syncAll()">${tt('立即同步（唯讀）','Sync now (read-only)')}</button>`);
- h+=`<div class="steps">${flow.map((f,i)=>`<span class="${i<2?'on':''}">${esc(f)}</span>`).join('<span style="border:0;background:none">→</span>')}</div>`;
+ /* 2026-12-18 Paul：流程照順序一格一格亮起（浮起＋上色）再恢復，然後換下一格，循環播放 */
+ h+=`<div class="steps sync-flow" style="--n:${flow.length}">${flow.map((f,i)=>`<span class="st-chip ${i<2?'on':''}" style="--i:${i}">${esc(f)}</span>`).join('<span class="st-arr" style="border:0;background:none">→</span>')}</div>`;
  h+=`<div class="kpis">${kpi(tt('排程','Schedule'),esc(c.time),'',tt('每週三 08:00–16:00；廠休日跳過','Wednesday 08:00–16:00; factory holidays skipped'))}${kpi(tt('下一次','Next run'),'<span style="font-size:17px">'+esc(nextSyncText())+'</span>','',tt('可在設定修改時間 / 行事曆','change time / calendar in Settings'))}${kpi(tt('Legacy 寫入','Legacy writes'),'0','',tt('只允許 SELECT','SELECT only'),'good')}${kpi(tt('後端','Backend'),c.gas?'GAS':'—','',c.gas?tt('已設定 Web App','Web App set'):tt('尚未設定（設定頁）','not set (Settings)'),c.gas?'good':'warn')}</div>`;
  h+=`<div class="note crit" style="margin:12px 0">${tt('單向：Legacy ERP → PSJERP Cloud。不做反向同步。Bridge 帳號只允許 SELECT。每週三 08:00–16:00 抓最新資料並匯入，匯完在 Telegram 發「更新摘要」；16:30 若還沒收到更新會發提醒。休假日不進 Legacy ERP。','One-way: Legacy ERP → PSJERP Cloud. Every Wednesday 08:00–16:00 the latest data is exported and imported, then an update summary goes to Telegram; if nothing arrives by 16:30 a reminder is sent. Holidays are skipped.')}</div>`;
  if(!isDemo())h+=cloudQuick()+digestPanel()+coverageMatrixHTML()+coverageHTML(true); else{h+=`<div class="tbl-wrap"><table class="t cards"><thead><tr><th>Dataset</th><th>ERP</th><th class="r">Legacy</th><th class="r">Cloud</th><th>Last sync</th><th class="r">Added</th><th class="r">Updated</th><th class="r">Errors</th><th>${esc(t('status'))}</th><th>${tt('說明','Note')}</th><th></th></tr></thead><tbody>
