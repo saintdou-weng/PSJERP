@@ -371,7 +371,8 @@ iframe.pframe{width:100%!important;max-width:100%!important;min-width:0!importan
       <div class="field"><label for="lgUser" data-i="user"></label><input class="inp" id="lgUser" value="paul.weng" autocomplete="username"></div>
       <div class="field"><label for="lgPass" data-i="password"></label><input class="inp" id="lgPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
       <label class="chk"><input type="checkbox" id="lgTrust" checked> <span data-i="trust"></span></label>
-      <button class="btn pri" type="submit" style="justify-content:center;padding:10px" data-i="login"></button>
+      <p class="note small crit" id="lgErr" hidden></p>
+      <button class="btn pri" type="submit" id="lgGo" style="justify-content:center;padding:10px" data-i="login"></button>
       <p class="note small" data-i="login_note"></p>
     </div>
   </form>
@@ -804,7 +805,7 @@ const T={
  back_portal:['回總平台','Back to portal','ត្រឡប់ទៅវិបផតថល'], prod_entry:['VRT Prod 生產系統','VRT Prod production','ប្រព័ន្ធផលិតកម្ម VRT Prod'], erp_link_prod:['ERP 對照中心（在 VRT Prod）','ERP link centre (in VRT Prod)','មជ្ឈមណ្ឌលផ្គូផ្គង ERP (ក្នុង VRT Prod)'], search_ph:['搜尋 ERP Order、自編單號、PO、款式、料品、出貨單…','Search order, self key, PO, style, material, shipment…','ស្វែងរក Order, PO, ម៉ូដ, សម្ភារៈ…'],
  user:['使用者','User','អ្នកប្រើ'], password:['密碼','Password','ពាក្យសម្ងាត់'], trust:['信任此裝置（下次免登入）','Trust this device (skip login next time)','ទុកចិត្តឧបករណ៍នេះ'],
  login:['登入','Sign in','ចូល'], login_sub:['雲端管理層 · Legacy ERP 唯讀整合','Cloud management layer · read-only legacy integration','ស្រទាប់គ្រប់គ្រងលើពពក'],
- login_note:['原型：任何帳密都可登入。正式版由 Google Apps Script 後端驗證；密碼與 Token 不寫在 HTML / JS / Git。','Prototype: any credentials work. Production authentication is handled by the Google Apps Script backend; passwords and tokens never live in HTML / JS / Git.','គំរូ៖ ចូលបានដោយគណនីណាក៏បាន។'],
+ login_note:['密碼＝PSJERP 雲端同步密碼，由雲端核對；每台裝置只要輸入一次。','Password = the PSJERP cloud sync password, checked by the cloud; once per device.','ពាក្យសម្ងាត់ = ពាក្យសម្ងាត់សមកាលកម្ម PSJERP; ម្តងក្នុងមួយឧបករណ៍។'],
  D:['每日','Daily','ប្រចាំថ្ងៃ'], W:['每週','Weekly','ប្រចាំសប្ដាហ៍'], H:['半月','Half-month','កន្លះខែ'], M:['每月','Monthly','ប្រចាំខែ'], Q:['每季','Quarterly','ត្រីមាស'], Y:['每年','Yearly','ប្រចាំឆ្នាំ'], C:['自訂','Custom','កំណត់'], ALL:['全部','All','ទាំងអស់'],
  new:['新增','New','បន្ថែម'], edit:['編輯','Edit','កែ'], save:['儲存','Save','រក្សាទុក'], del:['刪除','Delete','លុប'], cancel:['取消','Cancel','បោះបង់'],
  restore:['還原','Restore','ស្ដារ'], export:['匯出','Export','នាំចេញ'], close:['關閉','Close','បិទ'], confirm_del:['確定刪除？（軟刪除，可在回收區還原）','Delete this record? (soft delete — restorable from Trash)','លុបកំណត់ត្រានេះ?'],
@@ -2714,7 +2715,7 @@ function renderSettings(){
  return h;
 }
 function revokeDev(i){const d=LS.get('oneerp_devices',[{n:'ERP-PC (Windows)',last:'2026-10-03 16:02'},{n:'iPhone · Paul',last:ymd(TODAY)+' 08:12'}]);d.splice(i,1);LS.set('oneerp_devices',d);toast('Revoked');rerender()}
-function logout(){LS.del('oneerp_trust');showLogin()}
+function logout(){LS.del('oneerp_trust');LS.del('psjerp_synckey');showLogin()}
 function resetDemo(){DB=genData();DB._v=1;persist();IMP=null;toast(tt('已重設','Reset'));rerender()}
 
 /* ================= global search ================= */
@@ -2765,7 +2766,15 @@ function toggleTheme(){document.documentElement.dataset.theme='light';LS.set('on
 async function loadGasHolidays(){const u=syncCfg().gas;if(!u)return;try{const r=await fetch(u+'?action=holidays');const j=await r.json();if(!j||!j.ok||!Array.isArray(j.holidays))return;
  const rows=j.holidays.map(h=>({date:String(h.DATE||'').slice(0,10),name:String(h.NAME||'Factory Holiday'),closed:String(h.CLOSED||'YES'),src:'GAS'})).filter(h=>/^\d{4}-\d{2}-\d{2}$/.test(h.date));
  DB.holidays=rows.concat((DB.holidays||[]).filter(h=>h.src!=='GAS'&&!rows.some(x=>x.date===h.date)));HOL=null;PROD_CACHE.clear();persist();rerender()}catch(e){}}
-function showLogin(){$('#login').hidden=false;applyStatic()}
+function showLogin(){$('#login').hidden=false;applyStatic();setTimeout(()=>$('#lgPass')?.focus(),50)}
+/* 登入鎖（Paul 2026-12-19：PSJERP 只有他能進）：密碼＝雲端同步密碼，送雲端核對，不寫在程式裡；這台已有同步密碼就不再問。 */
+async function loginSubmit(e){e.preventDefault();const pw=$('#lgPass').value.trim(),err=$('#lgErr'),go=$('#lgGo');const say=m=>{err.textContent=m;err.hidden=!m};
+ if(!pw)return say(tt('請輸入密碼','Enter the password'));say('');go.disabled=true;
+ try{const r=await fetch(cloudUrl()+'?'+new URLSearchParams({action:'erp_manifest',k:pw}));let j=null;try{j=await r.json()}catch(_){}
+  if(!j||!j.ok){go.disabled=false;$('#lgPass').value='';return say(j&&/BAD_KEY|密碼/i.test(String(j.error||j.msg))?tt('密碼不對','Wrong password'):tt('雲端沒有回應，請稍後再試','The cloud did not answer, try again later'))}
+  LS.set('psjerp_synckey',pw);if($('#lgTrust').checked)LS.set('oneerp_trust',{user:$('#lgUser').value,at:nowStamp()});
+  $('#lgPass').value='';go.disabled=false;$('#login').hidden=true;audit('auth',$('#lgUser').value,'LOGIN',null,{trusted:$('#lgTrust').checked});rerender();setTimeout(()=>cloudSync(false),300)}
+ catch(_){go.disabled=false;say(tt('連不上雲端，請檢查網路','Cannot reach the cloud, check the internet'))}}
 async function init(){
  $('#page').innerHTML=`<div class="note">${tt('載入資料中…','Loading data…')}</div>`;
  await IDB.open(); await loadDB();
@@ -2776,9 +2785,9 @@ async function init(){
  $('#scrim').onclick=closeDrawer; document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
  $('#gsearch').oninput=e=>gsearch(e.target.value); document.addEventListener('click',e=>{if(!e.target.closest('.search'))$('#sres').hidden=true});
  $('#fileIn').onchange=e=>{const fs=[...e.target.files];if(fs.length)handleFiles(fs);e.target.value=''};
- $('#loginForm').onsubmit=e=>{e.preventDefault();if($('#lgTrust').checked)LS.set('oneerp_trust',{user:$('#lgUser').value,at:nowStamp()});$('#login').hidden=true;audit('auth',$('#lgUser').value,'LOGIN',null,{trusted:$('#lgTrust').checked})};
+ $('#loginForm').onsubmit=loginSubmit;
  window.addEventListener('hashchange',route);
- if(!LS.get('oneerp_trust',null))showLogin();
+ if(!cloudKey())showLogin();
  loadGasHolidays();
  route();
  setTimeout(()=>cloudSync(false),400);
