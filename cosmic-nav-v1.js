@@ -1578,7 +1578,7 @@ function mountHouse(){
  loadHouse().then(api=>{if(ticket!==houseTicket||!houseMode||!h.isConnected||h.hidden)return;h.textContent='';houseMount=api.mount(h,SYS,open,p,t);houseSig=sig;housePending='';}).catch(e=>{if(ticket!==houseTicket||!h.isConnected)return;housePending='';h.textContent=t('房屋載入失敗，請切換選單後重試。','House unavailable. Switch menus and try again.','មិនអាចផ្ទុកបាន');console.warn(e);});
 }
 function showCards(on,house=false){
- classic=on;houseMode=house;if(!root?.isConnected)return;
+ classic=on;houseMode=house;saveHome();if(!root?.isConnected)return;
  const graph=$('osGraphHome'),h=$('psjHouseHome');graph.hidden=on||house;h.hidden=!house;
  for(const button of root.querySelectorAll('[data-mode]'))button.setAttribute('aria-pressed',String(button.dataset.mode===(house?'house':on?'cards':'graph')));
  const content=$('ga-content');
@@ -1589,7 +1589,12 @@ function showCards(on,house=false){
  else{if(houseMount||housePending||houseHost)stopHouse();if(!on&&graphDirty){osGraphRender();graphDirty=false;}}
 }
 function homeRoute(hash){return !hash||hash===(ga?'#home':'#dashboard');}
-function resetMode(){classic=!ga;houseMode=false;stopHouse();osSettingsOpen=false;}
+/* 記住最後選的首頁選單（卡片／動態／3D 房屋），每個平台各記各的（Paul 2026-12-19） */
+const HOMEKEY='psj_cosmic_home_v1_'+p;
+function savedHome(){let v='';try{v=localStorage.getItem(HOMEKEY)||''}catch(_){}return v==='cards'?[true,false]:v==='graph'?[false,false]:v==='house'?[false,true]:[!ga,false]}
+function saveHome(){try{localStorage.setItem(HOMEKEY,houseMode?'house':classic?'cards':'graph')}catch(_){}}
+[classic,houseMode]=savedHome();
+function resetMode(){[classic,houseMode]=savedHome();stopHouse();osSettingsOpen=false;}
 function refresh(){
  if(!homeRoute(location.hash)){
   resetMode();
