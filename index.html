@@ -1,4 +1,5 @@
-<!DOCTYPE html><html lang="zh-Hant" data-theme="light" data-vrt-group-fold><head>
+<!DOCTYPE html><html lang="zh-Hant" data-theme="light" data-vrt-group-fold data-vrt-local-menu-order><head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.1" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>VRT ERP · PSJERP</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4502,7 +4503,7 @@ async function syncTpl(man){
  renderNav=function(){ _rn(); const cur=HUB_OF[CUR]||CUR;
   document.querySelectorAll('#nav a[data-k]').forEach(a=>{ const h=HUB[a.dataset.k]; if(!h)return; if(h[4]){const sp=a.children[1]; if(sp)sp.textContent=t(h[4])} if(h[5].length>1){const c=a.querySelector('.ct'); if(c)c.innerHTML=`<i class="ptag">${h[5].length}</i>`} a.classList.toggle('on',a.dataset.k===cur) });
   const tt_=document.getElementById('topTitle'); if(tt_)tt_.textContent=(SEC[SECTION].ic+' '+t(SEC[SECTION].k)+' · '+t(CUR)) };
- const hubTabs=k=>{ const h=HUB[HUB_OF[k]]; if(!h||h[5].length<2)return ''; return `<div class="hub-tabs">${h[5].map(m=>`<a href="#${m}" class="${m===k?'on':''}">${icoOf[m]||(m==='styles'?'👕':m==='custrep'?'📑':m==='pricetrack'?'📈':'')} ${esc(t(m))}${FRAMES[m]?` <i class="ptag" title="${esc(tt('生產平台頁面，來源：','Production-platform page, source: ','ទំព័រវេទិកា: ')+({erp:'ERP',email:'Email',tg:'Telegram',manual:tt('手動','Manual','ដោយដៃ'),mixed:'Email + Telegram'}[FRAMES[m][1]]||''))}">${({erp:'🔵',email:'🟠',tg:'🟢',manual:'⚪',mixed:'🟠🟢'}[FRAMES[m][1]]||'')} ${esc(t('platform_tag'))}</i>`:''}</a>`).join('')}</div>` };
+ const hubTabs=k=>{ const h=HUB[HUB_OF[k]]; if(!h||h[5].length<2)return ''; return `<div class="hub-tabs" data-vrt-menu-order="erp-hub-${h[0]}">${h[5].map(m=>`<a href="#${m}" data-vrt-menu-key="${m}"${/^(settings|audit|sync|smart-import)$/.test(m)?' data-vrt-menu-fixed':''} class="${m===k?'on':''}">${icoOf[m]||(m==='styles'?'👕':m==='custrep'?'📑':m==='pricetrack'?'📈':'')} ${esc(t(m))}${FRAMES[m]?` <i class="ptag" title="${esc(tt('生產平台頁面，來源：','Production-platform page, source: ','ទំព័រវេទិកា: ')+({erp:'ERP',email:'Email',tg:'Telegram',manual:tt('手動','Manual','ដោយដៃ'),mixed:'Email + Telegram'}[FRAMES[m][1]]||''))}">${({erp:'🔵',email:'🟠',tg:'🟢',manual:'⚪',mixed:'🟠🟢'}[FRAMES[m][1]]||'')} ${esc(t('platform_tag'))}</i>`:''}</a>`).join('')}</div>` };
  const _rr=rerender;
  rerender=function(){ _rr.apply(this,arguments); const ht=hubTabs(CUR); if(ht){ const pg=$('#page'); pg.insertAdjacentHTML('afterbegin',ht); const on=pg.querySelector('.hub-tabs .on'); if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center'}) } };
  /* 舊網址仍可用；被併掉的頁面仍屬於同一入口 */
