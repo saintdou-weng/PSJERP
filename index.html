@@ -2,7 +2,7 @@
 <script src="./layout/vrt-home-direction-v1.js?v=20261219.1" defer></script>
 <script src="./layout/vrt-compact-order-v1.js?v=20261219.1" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>VRT ERP · PSJERP</title>
+<title>PSJ ERP · PSJERP</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
@@ -367,8 +367,8 @@ iframe.pframe{width:100%!important;max-width:100%!important;min-width:0!importan
 
 <div id="login" class="login" hidden>
   <form class="login-card" id="loginForm" autocomplete="on">
-    <div class="brand-mark">VRT</div>
-    <h1>VRT ERP</h1>
+    <div class="brand-mark">PSJ</div>
+    <h1>PSJ ERP</h1>
     <p class="muted small" data-i="login_sub"></p>
     <div class="stack" style="margin-top:16px">
       <div class="field"><label for="lgUser" data-i="user"></label><input class="inp" id="lgUser" value="paul.weng" autocomplete="username"></div>
@@ -383,7 +383,7 @@ iframe.pframe{width:100%!important;max-width:100%!important;min-width:0!importan
 
 <div class="app" id="app">
   <aside class="rail" id="rail">
-    <div class="brand"><div class="brand-mark">VRT</div><div><b>ERP</b><span>PSJERP · Vantage River Textiles</span></div></div>
+    <div class="brand"><div class="brand-mark">PSJ</div><div><b>ERP</b><span>PSJERP · Vantage River Textiles</span></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="rail-foot">
       <div class="ro-pill">● <span data-i="legacy_ro"></span></div>
@@ -2762,7 +2762,7 @@ function route(){
  let h=decodeURIComponent((location.hash||'#dashboard').slice(1)); SOLO=h.startsWith('solo-'); if(SOLO)h=h.slice(5);
  const next=(RENDER[h]||CFG[h])?h:'dashboard';if(next!==CUR&&ST[next]&&!['C','ALL'].includes(ST[next].pt)&&!isDemo()){const a=latestERPAnchor(next,ST[next].pt);if(a)ST[next].anchor=a;}CUR=next; document.body.classList.toggle('solo',SOLO);
  $('#rail').classList.remove('open'); closeDrawer(); rerender(); window.scrollTo(0,0);
- document.title=SOLO?`${t(CUR)} · VRT ERP`:'VRT ERP';
+ document.title=SOLO?`${t(CUR)} · PSJ ERP`:'PSJ ERP';
 }
 function applyStatic(){
  const cb=$('#cloudBadge'); if(cb)paintCloudBadge(cb);
@@ -2776,7 +2776,7 @@ function bindPage(){
  $$('.chart [data-tip]').forEach(el=>{el.onmousemove=e=>{const tp=$('#tip');tp.textContent=el.dataset.tip;tp.hidden=false;tp.style.left=Math.min(e.clientX+12,innerWidth-160)+'px';tp.style.top=(e.clientY-34)+'px'};el.onmouseleave=()=>$('#tip').hidden=true;
   el.ontouchstart=e=>{const tp=$('#tip');tp.textContent=el.dataset.tip;tp.hidden=false;const tt2=e.touches[0];tp.style.left=Math.min(tt2.clientX,innerWidth-160)+'px';tp.style.top=(tt2.clientY-44)+'px';setTimeout(()=>tp.hidden=true,1800)}});
 }
-function setLang(i){LANG=i;LS.set('oneerp_lang',i);rerender();document.title=SOLO?`${t(CUR)} · VRT ERP`:'VRT ERP'}
+function setLang(i){LANG=i;LS.set('oneerp_lang',i);rerender();document.title=SOLO?`${t(CUR)} · PSJ ERP`:'PSJ ERP'}
 function toggleTheme(){document.documentElement.dataset.theme='light';LS.set('oneerp_theme','light')}
 async function loadGasHolidays(){const u=syncCfg().gas;if(!u)return;try{const r=await fetch(u+'?action=holidays');const j=await r.json();if(!j||!j.ok||!Array.isArray(j.holidays))return;
  const rows=j.holidays.map(h=>({date:String(h.DATE||'').slice(0,10),name:String(h.NAME||'Factory Holiday'),closed:String(h.CLOSED||'YES'),src:'GAS'})).filter(h=>/^\d{4}-\d{2}-\d{2}$/.test(h.date));
@@ -3488,7 +3488,7 @@ async function syncTpl(man){
  window.SEC={prod:{ic:'🏭',k:'sec_prod'},fin:{ic:'💰',k:'sec_fin'}};
  window.SECTION=(()=>{try{const q=new URLSearchParams(location.search).get('s');if(q==='fin'||q==='prod'){LS.set('psjerp_section',q);return q}}catch(e){}const s=LS.get('psjerp_section','prod');return s==='fin'?'fin':'prod'})();
  window.setSection=function(s){ if(s!=='fin'&&s!=='prod')return; SECTION=s; LS.set('psjerp_section',s);
-  const m=MODS.find(x=>x[0]===CUR); if(m&&m[3]!=='both'&&m[3]!==s){go('dashboard')}else{renderNav();document.title='VRT ERP · '+t(SEC[SECTION].k)} };
+  const m=MODS.find(x=>x[0]===CUR); if(m&&m[3]!=='both'&&m[3]!==s){go('dashboard')}else{renderNav();document.title='PSJ ERP · '+t(SEC[SECTION].k)} };
 
  /* ── 生產平台頁面（嵌入） ── [檔名, 來源, [中, EN, ខ្មែរ]] */
  const FRAMES={
@@ -3556,7 +3556,7 @@ async function syncTpl(man){
   const s=secOf(CUR); if(s!=='both'&&s!==SECTION){SECTION=s;LS.set('psjerp_section',s)}
   document.body.classList.toggle('solo',SOLO); document.body.classList.toggle('framed',!!FRAMES[CUR]);
   $('#rail').classList.remove('open'); closeDrawer(); rerender(); window.scrollTo(0,0);
-  document.title=(SOLO?t(CUR)+' · ':'')+'VRT ERP · '+t(SEC[SECTION].k);
+  document.title=(SOLO?t(CUR)+' · ':'')+'PSJ ERP · '+t(SEC[SECTION].k);
  };
 
  /* ── 嵌入的平台頁 ── */
