@@ -1,4 +1,5 @@
-<!DOCTYPE html><html lang="zh-Hant" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!DOCTYPE html><html lang="zh-Hant" data-theme="light" data-vrt-group-fold><head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>VRT ERP · PSJERP</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2740,7 +2741,19 @@ function rerender(){
  const f=erpMfActive(CUR)?()=>CUR==='finished-goods'?renderFGReal():erpMfReport(CUR):(PM[CUR]&&st.view&&st.view!=='detail')?()=>renderPeriodView(CUR):(RENDER[CUR]||(CFG[CUR]?()=>renderGeneric(CUR):renderDashboard));
  let html; try{html=f()}catch(err){console.error(err);html=pageHead(CUR)+`<div class="note crit">${tt('此頁顯示發生錯誤，已記錄。請按「本期」或換一個期間再試。','This page failed to render. Press Current or pick another period.')}<br><span class="mono small">${esc(err.message)}</span></div>`}
  if(CUR!=='dashboard')html+=backBar();
- $('#page').innerHTML=html; renderNav(); applyStatic(); bindPage();
+ const page=$('#page');
+ // Group fold is display-only and restricted to these report routes.
+ const foldView=/^(orders|purchase|receiving|pprice|stockmove|fgstock|finished-goods|fabric|bom|shipping)$/.test(CUR);
+ if(foldView){page.setAttribute('data-vrt-fold-root','report-'+CUR);page.setAttribute('data-vrt-fold-explicit','');}
+ else{page.removeAttribute('data-vrt-fold-root');page.removeAttribute('data-vrt-fold-explicit');}
+ page.innerHTML=html;
+ if(foldView){
+   const mark=(sel,kind)=>page.querySelectorAll(sel).forEach(el=>{if(!el.closest('form,dialog,[role="dialog"]'))el.setAttribute('data-vrt-fold-kind',kind)});
+   mark('.erp-mf','filter');mark(':scope > .kpis,:scope > .tri','cards');
+   mark(':scope > .panel:has(>svg.chart):not(:has(input,select,textarea,form))','charts');
+   mark('.tbl-wrap:has(table)','list');
+ }
+ renderNav(); applyStatic(); bindPage();
 }
 function go(k){if(location.hash!=='#'+k)location.hash=k;else route()}
 function route(){
