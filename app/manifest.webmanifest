@@ -1,0 +1,26 @@
+{
+  "id": "/PSJERP/app/",
+  "name": "PSJERP 生產與財務",
+  "short_name": "PSJERP",
+  "description": "PSJERP 獨立工作台",
+  "lang": "zh-Hant",
+  "start_url": "/PSJERP/",
+  "scope": "/PSJERP/",
+  "display": "standalone",
+  "theme_color": "#461824",
+  "background_color": "#461824",
+  "icons": [
+    {
+      "src": "icons/seal-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/seal-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
