@@ -5997,7 +5997,7 @@ init();
  /* ══ E. 會計頁（ACC Flow 原頁，嵌入） ══ */
  const AF={'acc-overview':['overview','📊',['會計總覽','Accounting overview','ទិដ្ឋភាពគណនេយ្យ']],'acc-wip':['wip','🧶',['WIP 在製','WIP','WIP']],'acc-fg':['fg','📦',['成品入庫（會計）','FG inbound (accounting)','ទំនិញចូលឃ្លាំង']],'acc-expense':['expense','🏭',['製造費用','Factory expense','ថ្លៃរោងចក្រ']]};
  T.g_acc=['會計（ACC Flow）','Accounting (ACC Flow)','គណនេយ្យ'];
- const accUrl=k=>ACC_SITE+'index.html?embed=psjerp&page='+AF[k][0]+'&lang='+(['zh','en','km'][LANG]||'zh');
+ const accUrl=k=>ACC_SITE+'index.html?embed=psjerp&compact=finance&v=20261220.1&page='+AF[k][0]+'&lang='+(['zh','en','km'][LANG]||'zh');
  Object.keys(AF).forEach(k=>{ T[k]=AF[k][2]; if(window.FRAMES)window.FRAMES[k]=[accUrl(k),'email',AF[k][2],'acc'];
   RENDER[k]=function(){ const u=accUrl(k); return `<div class="ph"><div style="min-width:0"><h1>${AF[k][1]} ${esc(t(k))}</h1><div class="src-line">${srcChip('email',tt('會計','Accounting'))}<span class="small muted">${tt('ACC Flow 的會計頁，資料存在 ACC 雲端；匯入、編輯、上下載都在這頁，或把會計 Excel 直接丟進 🧠 智慧匯入。','The ACC Flow accounting page; data stays in the ACC cloud. Import/edit here, or drop accounting Excel files into 🧠 Smart import.')}</span></div></div>
    <div class="acts"><a class="btn sm" href="${u.replace('embed=psjerp&','')+'&legacy=1'}" target="_blank" rel="noopener">${tt('在新分頁開啟','Open in new tab')} ↗</a></div></div><div class="pframe-wrap"><iframe class="pframe" id="accFrame" src="${u}" title="${esc(t(k))}" loading="eager"></iframe></div>` } });
@@ -7246,4 +7246,5 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 <script>/* 2026-12-14 I61：網路慢時第二次打開主頁不再整頁重抓（psj-sw.js；網址加 ?nosw=1 可略過） */
 (function(){try{if(!('serviceWorker' in navigator)||location.hostname!=='saintdou-weng.github.io'||!/^\/PSJERP\//i.test(location.pathname)||/[?&]nosw=/.test(location.search))return;var base=location.pathname.replace(/[^\/]*$/,'');var go=function(){navigator.serviceWorker.register(base+'psj-sw.js',{scope:base}).catch(function(){})};if(document.readyState==='complete')setTimeout(go,1500);else window.addEventListener('load',function(){setTimeout(go,1500)},{once:true})}catch(e){}})();</script>
 <script src="https://saintdou-weng.github.io/ac-admin/app/vrtos-app.js?v=20261218.1" defer></script>
+<script src="layout/psj-finance-compact-v1.js?v=20261220.1" defer></script>
 </body></html>
