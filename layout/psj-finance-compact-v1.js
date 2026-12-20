@@ -82,7 +82,8 @@ function schedule(){if(!queued){queued=true;requestAnimationFrame(sync);}}
 new MutationObserver(schedule).observe(main,{childList:true,subtree:true});
 new MutationObserver(schedule).observe(d.documentElement,{attributes:true,attributeFilter:['lang']});
 d.addEventListener('load',e=>{if(e.target===frame())schedule();},true);
-window.addEventListener('hashchange',schedule);
+dialog.addEventListener('click',e=>{if(e.target.closest('#sres button'))setTimeout(()=>{if(dialog.open)dialog.close();},0);},true);
+window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();schedule();});
 window.PSJFinanceCompact={openSearch,openReference,ready:schedule};
 sync();
 })();
