@@ -1,7 +1,7 @@
 /* PSJERP's own install helper; the shared view does not install on PSJGAS or PSJHR. */
 if(location.origin==='https://saintdou-weng.github.io'&&location.pathname.startsWith('/PSJERP/')&&window.top===window&&!document.getElementById('psjerp-app-install-src')){
  const s=document.createElement('script');
- s.id='psjerp-app-install-src';s.src='/PSJERP/app/install.js?v=20261220.1';document.head.append(s);
+ s.id='psjerp-app-install-src';s.src='/PSJERP/app/install.js?v=20261220.relief1';document.head.append(s);
 }
 (()=>{'use strict';
 if(window.VRTPsjHouse||!['psjhr','psjerp'].includes(location.pathname.toLowerCase().split('/')[1]))return;

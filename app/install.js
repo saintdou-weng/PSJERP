@@ -19,7 +19,7 @@
   if(d.querySelector('link[rel="'+rel+'"]'))return;
   const el=d.createElement('link');el.rel=rel;el.href=base+path;d.head.append(el);
  }
- link('manifest','manifest.webmanifest');link('apple-touch-icon','icons/apple-touch-icon.png');
+ link('manifest','manifest.webmanifest?v=20261220.relief1');link('apple-touch-icon','icons/p-relief-180.png');
  function render(){
   if(!ui)return;
   const done=installed||standalone();
@@ -50,7 +50,7 @@
   const button=d.createElement('button');
   button.type='button';
   button.style.cssText='display:inline-flex;align-items:center;min-height:38px;gap:7px;padding:3px 10px;border:1px solid #8a9da6;border-radius:9px;background:#f2f6f6;color:#142d36;font:650 13px system-ui;cursor:pointer;max-width:100%';
-  const img=d.createElement('img');img.src=base+'icons/seal-192.png';img.alt='';img.width=25;img.height=25;img.style.borderRadius='5px';
+  const img=d.createElement('img');img.src=base+'icons/p-relief-192.png';img.alt='';img.width=25;img.height=25;img.style.borderRadius='5px';
   const text=d.createElement('span');button.append(img,text);
   const status=d.createElement('small');status.setAttribute('role','status');status.style.cssText='color:inherit;font:12px system-ui;overflow-wrap:anywhere';
   wrap.append(status,button);
