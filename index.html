@@ -363,11 +363,12 @@ html,body{max-width:100%;overflow-x:clip!important}
 #drawer .od-body :is(h2,h3,h4,p,.small,.muted){overflow-wrap:anywhere}
 iframe.pframe{width:100%!important;max-width:100%!important;min-width:0!important}
 }
-</style></head><body>
+</style><link rel="icon" type="image/svg+xml" href="psj-w-brand.svg?v=20261220.1">
+</head><body>
 
 <div id="login" class="login" hidden>
   <form class="login-card" id="loginForm" autocomplete="on">
-    <div class="brand-mark">PSJ</div>
+    <div class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false" data-psj-w style="display:inline-block;vertical-align:middle;flex:none"><circle cx="32" cy="32" r="29" fill="#14385c" stroke="#78a8cb" stroke-width="2"/><path d="M14.5 22.5 23.2 43 32 28.6 40.8 43 49.5 22.5" fill="none" stroke="#fff" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <h1>PSJ ERP</h1>
     <p class="muted small" data-i="login_sub"></p>
     <div class="stack" style="margin-top:16px">
@@ -383,7 +384,7 @@ iframe.pframe{width:100%!important;max-width:100%!important;min-width:0!importan
 
 <div class="app" id="app">
   <aside class="rail" id="rail">
-    <div class="brand"><div class="brand-mark">PSJ</div><div><b>ERP</b><span>PSJERP · Vantage River Textiles</span></div></div>
+    <div class="brand"><div class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false" data-psj-w style="display:inline-block;vertical-align:middle;flex:none"><circle cx="32" cy="32" r="29" fill="#14385c" stroke="#78a8cb" stroke-width="2"/><path d="M14.5 22.5 23.2 43 32 28.6 40.8 43 49.5 22.5" fill="none" stroke="#fff" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><b>ERP</b><span>PSJERP</span></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="rail-foot">
       <div class="ro-pill">● <span data-i="legacy_ro"></span></div>
@@ -398,7 +399,7 @@ iframe.pframe{width:100%!important;max-width:100%!important;min-width:0!importan
   </aside>
   <div class="main">
     <header class="top">
-      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu" aria-controls="rail" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu" aria-controls="rail" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false" data-psj-w style="display:inline-block;vertical-align:middle;flex:none"><circle cx="32" cy="32" r="29" fill="#14385c" stroke="#78a8cb" stroke-width="2"/><path d="M14.5 22.5 23.2 43 32 28.6 40.8 43 49.5 22.5" fill="none" stroke="#fff" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="icon-btn search-btn" id="searchBtn" aria-label="Search" onclick="document.body.classList.toggle('search-open');if(document.body.classList.contains('search-open'))document.getElementById('gsearch').focus()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <div class="solo-bar"><a href="#dashboard" id="soloBack" class="btn sm">← <span data-i="back_portal"></span></a></div>
       <div class="search">
@@ -805,7 +806,7 @@ const T={
  legacy_ro:['Legacy ERP 唯讀','Legacy ERP read-only','Legacy ERP អានតែប៉ុណ្ណោះ'],
  proto_note:['v0.7.1 · 真實資料來自 ERP 匯出檔，不連線 clothes.exe','v0.7.1 · real data from ERP export files; no link to clothes.exe','v0.5 · ទិន្នន័យពិតពីឯកសារ ERP'],
  order_year:['年份','Year','ឆ្នាំ'], size:['尺寸','Size','ទំហំ'], color_name:['顏色名稱','Colour name','ឈ្មោះពណ៌'],
- back_portal:['回總平台','Back to portal','ត្រឡប់ទៅវិបផតថល'], prod_entry:['VRT Prod 生產系統','VRT Prod production','ប្រព័ន្ធផលិតកម្ម VRT Prod'], erp_link_prod:['ERP 對照中心（在 VRT Prod）','ERP link centre (in VRT Prod)','មជ្ឈមណ្ឌលផ្គូផ្គង ERP (ក្នុង VRT Prod)'], search_ph:['搜尋 ERP Order、自編單號、PO、款式、料品、出貨單…','Search order, self key, PO, style, material, shipment…','ស្វែងរក Order, PO, ម៉ូដ, សម្ភារៈ…'],
+ back_portal:['回總平台','Back to portal','ត្រឡប់ទៅវិបផតថល'], prod_entry:['PSJ Prod 生產系統','PSJ Prod production','ប្រព័ន្ធផលិតកម្ម PSJ Prod'], erp_link_prod:['ERP 對照中心（在 PSJ Prod）','ERP link centre (in PSJ Prod)','មជ្ឈមណ្ឌលផ្គូផ្គង ERP (ក្នុង PSJ Prod)'], search_ph:['搜尋 ERP Order、自編單號、PO、款式、料品、出貨單…','Search order, self key, PO, style, material, shipment…','ស្វែងរក Order, PO, ម៉ូដ, សម្ភារៈ…'],
  user:['使用者','User','អ្នកប្រើ'], password:['密碼','Password','ពាក្យសម្ងាត់'], trust:['信任此裝置（下次免登入）','Trust this device (skip login next time)','ទុកចិត្តឧបករណ៍នេះ'],
  login:['登入','Sign in','ចូល'], login_sub:['雲端管理層 · Legacy ERP 唯讀整合','Cloud management layer · read-only legacy integration','ស្រទាប់គ្រប់គ្រងលើពពក'],
  login_note:['密碼＝PSJERP 雲端同步密碼，由雲端核對；每台裝置只要輸入一次。','Password = the PSJERP cloud sync password, checked by the cloud; once per device.','ពាក្យសម្ងាត់ = ពាក្យសម្ងាត់សមកាលកម្ម PSJERP; ម្តងក្នុងមួយឧបករណ៍។'],
@@ -846,7 +847,7 @@ const T={
  sub_receiving:['來源 W_CVA300 驗布查詢（待下載）＋倉庫收貨。','From W_CVA300 fabric inspection (pending download) + warehouse receipts.','ពី W_CVA300។'],
  sub_fabric:['來源 W_CSTA10V / W_CST541，與倉庫實盤比對。','From W_CSTA10V / W_CST541, checked against warehouse counts.','ពី W_CSTA10V។'],
  sub_accessories:['來源 W_CSTA20V / W_CST551。','From W_CSTA20V / W_CST551.','ពី W_CSTA20V។'],
- sub_production:['串接 VRT Prod（不重寫）：裁剪、車縫、包裝、效率。','Linked from VRT Prod (not rebuilt): cutting, sewing, packing, efficiency.','ភ្ជាប់ពី VRT Prod។'],
+ sub_production:['串接 PSJ Prod（不重寫）：裁剪、車縫、包裝、效率。','Linked from PSJ Prod (not rebuilt): cutting, sewing, packing, efficiency.','ភ្ជាប់ពី PSJ Prod។'],
  sub_shipping:['來源 W_CBL300 / W_CBL510 / W_CBL520。','From W_CBL300 / 510 / 520.','ពី W_CBL300។'],
  sub_wip:['數量 WIP 與金額 WIP 分開，不相加。ERP 推算 WIP 顯示公式與來源。','Quantity WIP and value WIP are kept apart. ERP-derived WIP shows its formula and sources.','WIP បរិមាណ និង WIP តម្លៃ ដាច់ពីគ្នា។'],
  sub_fg:['Legacy ERP（W_CST580 / W_COD690）、Account Flow smart_fg、VRT Prod 三方比對。','Legacy ERP (W_CST580 / W_COD690) vs Account Flow smart_fg vs VRT Prod.','ប្រៀបធៀប ៣ ប្រភព។'],
@@ -1985,7 +1986,7 @@ function renderGeneric(k){
  if(!isDemo()&&dsEmpty(k))return pageHead(k,stdActs(k))+navFor(k)+needHTML(k);
  const rows=filterRows(k);
  let extra='';
- if(k==='production')extra=`<div class="note info" style="margin-bottom:12px">${tt('現有 VRT Prod 保持獨立運作；此頁只顯示、串接、比對。','VRT Prod keeps running on its own; this page only displays, links and compares.')} <a href="https://saintdou-weng.github.io/vrt-prod/" target="_blank" rel="noopener">VRT Prod ↗</a></div>`;
+ if(k==='production')extra=`<div class="note info" style="margin-bottom:12px">${tt('現有 VRT Prod 保持獨立運作；此頁只顯示、串接、比對。','VRT Prod keeps running on its own; this page only displays, links and compares.')} <a href="https://saintdou-weng.github.io/vrt-prod/" target="_blank" rel="noopener">PSJ PROD ↗</a></div>`;
  if(k==='bom'&&!isDemo())extra=`<p class="note info small" style="margin:0 0 12px">${tt('真實 BOM（W_COD550）：單耗 = 總用量 ÷ 訂單量。ERP 匯出沒有料號和單價，預估料費要等匯入 W_CPU795 採購單價後才算得出來。','Real BOM (W_COD550): consumption = total usage ÷ order qty. The export has no material numbers or prices; material cost needs W_CPU795.')}</p>`;
  else if(k==='bom')extra=`<div class="formula" style="margin-bottom:12px">${tt('預估料費','Est. material cost')} = ${tt('單耗','Consumption')} × ${tt('訂單量','Order qty')} × (1 + ${tt('損耗%','Loss %')}) × ${tt('料價','Price')} · ${t('price_basis')}: <b>${tt('最近一次採購價（W_CPU795）','Latest purchase price (W_CPU795)')}</b></div>`;
  if(k==='stockmove'&&!isDemo())extra=`<p class="note info small" style="margin:0 0 12px">${tt('年度總表：選「年」看該年；2014–2016 年 ERP 沒有入庫紀錄，只供參考。單位不同（碼／個／顆）不要相加。','Yearly report: pick a year; 2014–2016 have no receipts in the ERP. Do not add different units together.')}</p>`;
@@ -2225,12 +2226,12 @@ function renderWIP(){
 
 /* ================= Production (VRT Prod link, read-only) ================= */
 function renderProduction(){
- if(!isDemo())return pageHead('production')+`<div class="note info" style="margin-bottom:12px">${tt('生產數字以 VRT Prod 為準。這裡要等 VRT Prod 資料串接（或匯入 VRT Prod 匯出檔）後才會顯示，不再用示範數字。','Production figures come from VRT Prod. They appear here once VRT Prod is linked (or its export imported); no sample numbers are shown.')} <a href="https://saintdou-weng.github.io/vrt-prod/portal_v2.html" target="_blank" rel="noopener">VRT Prod ↗</a></div>`+needHTML('production');
+ if(!isDemo())return pageHead('production')+`<div class="note info" style="margin-bottom:12px">${tt('生產數字以 VRT Prod 為準。這裡要等 VRT Prod 資料串接（或匯入 VRT Prod 匯出檔）後才會顯示，不再用示範數字。','Production figures come from VRT Prod. They appear here once VRT Prod is linked (or its export imported); no sample numbers are shown.')} <a href="https://saintdou-weng.github.io/vrt-prod/portal_v2.html" target="_blank" rel="noopener">PSJ PROD ↗</a></div>`+needHTML('production');
  const k='production', st=S(k), R=rangeOf(st); const pr=prodRange(R);
  const byL={}; pr.forEach(x=>{const g=byL[x.line]=byL[x.line]||{line:x.line,days:new Set(),ops:0,cut:0,sewn:0,packed:0,std:0,avail:0};g.days.add(x.ds);g.ops+=x.ops;g.cut+=x.cut;g.sewn+=x.sewn;g.packed+=x.packed;g.std+=x.std;g.avail+=x.avail});
  const lines=Object.values(byL).sort((a,b)=>+a.line.slice(5)-+b.line.slice(5)); const A=sum(pr,'avail'),Sd=sum(pr,'std');
  let h=pageHead(k,`<button class="btn sm" onclick="sendSummary('production')">${esc(t('send_tg'))}</button>`)+pnav(k,{views:true});
- h+=`<div class="note info" style="margin-bottom:12px">${tt('現有 VRT Prod 保持獨立運作；此頁只顯示、串接、比對（唯讀）。','VRT Prod keeps running on its own; this page only displays, links and compares (read-only).')} <a href="https://saintdou-weng.github.io/vrt-prod/portal_v2.html" target="_blank" rel="noopener">VRT Prod ↗</a> · <a href="https://saintdou-weng.github.io/vrt-prod/vrt_erp_link_v1.html" target="_blank" rel="noopener">${esc(t('erp_link_prod'))} ↗</a></div>`;
+ h+=`<div class="note info" style="margin-bottom:12px">${tt('現有 VRT Prod 保持獨立運作；此頁只顯示、串接、比對（唯讀）。','VRT Prod keeps running on its own; this page only displays, links and compares (read-only).')} <a href="https://saintdou-weng.github.io/vrt-prod/portal_v2.html" target="_blank" rel="noopener">PSJ PROD ↗</a> · <a href="https://saintdou-weng.github.io/vrt-prod/vrt_erp_link_v1.html" target="_blank" rel="noopener">${esc(t('erp_link_prod'))} ↗</a></div>`;
  h+=`<div class="kpis">${kpi(t('cut_qty'),fmt(sum(pr,'cut')),t('pcs'))}${kpi(t('sewn'),fmt(sum(pr,'sewn')),t('pcs'))}${kpi(t('packed'),fmt(sum(pr,'packed')),t('pcs'))}${kpi(tt('加權效率','Weighted eff.'),A?fmt(Sd/A*100,1)+'%':'—','',tt('Σ標準分 ÷ Σ投入分','Σ std min ÷ Σ avail min'))}${kpi(tt('工作天','Working days'),fmt(new Set(pr.map(x=>x.ds)).size),'',tt('週日與廠休不計','Sundays & factory holidays excluded'))}</div>`;
  h+=lines.length?`<div class="tbl-wrap mt"><table class="t cards"><thead><tr><th>${esc(t('line'))}</th><th class="r">${tt('天數','Days')}</th><th class="r">${tt('平均人數','Avg operators')}</th><th class="r">${esc(t('cut_qty'))}</th><th class="r">${esc(t('sewn'))}</th><th class="r">${esc(t('packed'))}</th><th class="r">${tt('標準分','Std min')}</th><th class="r">${tt('投入分','Avail min')}</th><th class="r">${esc(t('eff'))}</th></tr></thead><tbody>
  ${lines.map(g=>`<tr class="click" title="${tt('點了看這段時間這條線的出勤人員（PSJHR）','Tap for staff present (PSJHR)')}" onclick="window.PSJLinks&&PSJLinks.open({line:'${esc(g.line)}',from:'${ymd(R.from)}',to:'${ymd(R.to>TODAY?TODAY:R.to)}',ops:${Math.round(g.ops/Math.max(1,g.days.size))}})"><td class="lead" data-l="">${esc(g.line)} <span class="small muted">👥 ›</span></td><td class="r" data-l="${tt('天數','Days')}">${g.days.size}</td><td class="r" data-l="${tt('平均人數','Avg ops')}">${fmt(g.ops/Math.max(1,g.days.size),0)}</td><td class="r" data-l="${esc(t('cut_qty'))}">${fmt(g.cut)}</td><td class="r" data-l="${esc(t('sewn'))}">${fmt(g.sewn)}</td><td class="r" data-l="${esc(t('packed'))}">${fmt(g.packed)}</td><td class="r" data-l="${tt('標準分','Std min')}">${fmt(g.std)}</td><td class="r" data-l="${tt('投入分','Avail min')}">${fmt(g.avail)}</td><td class="r" data-l="${esc(t('eff'))}">${stChip(g.std/g.avail<.5?'warn':'good',fmt(g.std/g.avail*100,1)+'%')}</td></tr>`).join('')}</tbody></table></div>`:`<div class="note mt">${esc(t('no_data'))}</div>`;
@@ -2436,7 +2437,7 @@ function renderCompare(){
  <div class="field"><label>${tt('比對鍵','Match key')}</label><span class="mono small" style="padding:7px 0">${esc(C.key)}</span></div>
  <div class="field"><label for="cmpTol">${tt('容許差','Tolerance')}</label><input class="inp" id="cmpTol" type="number" min="0" style="width:100px" value="${st.tol}" onchange="S('compare').tol=+this.value;rerender()"></div>
  <div class="field"><label>${esc(t('source'))}</label><div style="display:flex;gap:4px;flex-wrap:wrap;padding-top:5px">${C.srcs.map((x,i)=>srcBadge(x)+' <span class="small muted">'+esc(labels[i])+'</span>').join(' vs ')}</div></div></div>`;
- h+=`<div class="note info" style="margin:0 0 12px">${isDemo()?tt('真實 PROD 資料的對照（ERP 匯出檔 ↔ 排產／車縫／出貨排程、日報草稿）在 VRT Prod 的「ERP 對照中心」；本頁示範資料只示意流程。','Real PROD comparisons live in the VRT Prod "ERP link centre"; the demo rows here only illustrate the flow.'):tt('本頁比對的是已匯入的真實 ERP 資料（例：W_COD690 入庫量 vs W_CST580 入庫明細）。ERP 與排產／車縫／出貨排程的對照在 VRT Prod 的「ERP 對照中心」。','This page compares imported real ERP data (e.g. W_COD690 FG qty vs W_CST580 stock-ins). ERP vs production schedules lives in the VRT Prod "ERP link centre".')} <a href="https://saintdou-weng.github.io/vrt-prod/vrt_erp_link_v1.html" target="_blank" rel="noopener">${esc(t('erp_link_prod'))} ↗</a> · <a href="https://saintdou-weng.github.io/vrt-prod/portal_v2.html" target="_blank" rel="noopener">VRT Prod ↗</a></div>`;
+ h+=`<div class="note info" style="margin:0 0 12px">${isDemo()?tt('真實 PROD 資料的對照（ERP 匯出檔 ↔ 排產／車縫／出貨排程、日報草稿）在 VRT Prod 的「ERP 對照中心」；本頁示範資料只示意流程。','Real PROD comparisons live in the VRT Prod "ERP link centre"; the demo rows here only illustrate the flow.'):tt('本頁比對的是已匯入的真實 ERP 資料（例：W_COD690 入庫量 vs W_CST580 入庫明細）。ERP 與排產／車縫／出貨排程的對照在 VRT Prod 的「ERP 對照中心」。','This page compares imported real ERP data (e.g. W_COD690 FG qty vs W_CST580 stock-ins). ERP vs production schedules lives in the VRT Prod "ERP link centre".')} <a href="https://saintdou-weng.github.io/vrt-prod/vrt_erp_link_v1.html" target="_blank" rel="noopener">${esc(t('erp_link_prod'))} ↗</a> · <a href="https://saintdou-weng.github.io/vrt-prod/portal_v2.html" target="_blank" rel="noopener">PSJ PROD ↗</a></div>`;
  h+=pnav(k,{all:!C.snap,snapshot:!!C.snap});
  h+=`<div class="kpis">${Object.entries(SL).map(([x,[c,l]])=>`<button class="kpi ${x==='qty'&&cnt(x)?'crit':x==='missing'&&cnt(x)?'warn':''}" style="text-align:left;cursor:pointer;${st.f===x?'outline:2px solid var(--accent)':''}" onclick="S('compare').f=S('compare').f==='${x}'?'all':'${x}';rerender()"><span class="l">${esc(l)}</span><span class="v num">${fmt(cnt(x))}</span></button>`).join('')}</div>`;
  h+=show.length?`<div class="tbl-wrap mt"><table class="t cards"><thead><tr><th>Key</th><th>${tt('說明','Detail')}</th>${labels.map(l=>`<th class="r">${esc(l)}</th>`).join('')}<th class="r">${esc(t('difference'))}</th><th>${esc(t('status'))}</th></tr></thead><tbody>
