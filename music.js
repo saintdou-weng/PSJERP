@@ -329,11 +329,11 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
  function load(src){try{var own=src!=null?src:localStorage.getItem(KEY),j=JSON.parse(own||(WPONLY||GCK||/^(ac-hra-portal|ac-hra-pay|ac-gascheck|ac-ga-exp|ac-gas-sec)$/.test(PLAT)?'null':localStorage.getItem('vrt_pal'))||'null');st={c:'',c2:'',veil:70,wp:'',img:'',rc:[],rci:'off',rw:[],rwi:'off',fc:'',fw:'',ff:'',fz:100,b3:FLATDEF?0:1,c3:FLATDEF?0:1,br:100,co:85,tx:'',sh:'',pr:'n',tc:'',tc2:'',dv:2,ts:0,mw:'',mwv:45};
    /* GASCheck 第一次：把它原本選的顏色帶過來（之後就由這個調色盤管） */
    if(GCK&&!own){try{var g=window.GCTheme&&window.GCTheme.choice&&window.GCTheme.choice();if(g&&GCMAP[g.key]!=null){st.c=GCMAP[g.key];localStorage.setItem(KEY,JSON.stringify(st));if(window.GCTheme.apply)window.GCTheme.apply()}}catch(_){}return}
-   if(j){if(WPONLY){j.c='';j.c2=''}if(j.wp&&WPS.some(function(x){return x[0]===j.wp}))st.wp=j.wp;if(COL.some(function(x){return x[0]===j.c}))st.c=j.c;if(j.c2&&COL.some(function(x){return x[0]===j.c2}))st.c2=j.c2;if(j.veil>=0&&j.veil<=95)st.veil=+j.veil;if(typeof j.img==='string')st.img=j.img;
+   if(j){if(WPONLY){j.c='';j.c2=''}if(j.wp&&WPS.some(function(x){return x[0]===j.wp}))st.wp=j.wp;if(COL.some(function(x){return x[0]===j.c}))st.c=j.c;if(j.c2&&COL.some(function(x){return x[0]===j.c2}))st.c2=j.c2;if(j.veil>=0&&j.veil<=95)st.veil=+j.veil;if(own&&typeof j.img==='string')st.img=j.img;
     if(Array.isArray(j.rc))st.rc=j.rc.filter(function(x){var q=String(x).split('|');return colOf(q[0])&&(!q[1]||colOf(q[1]))}).slice(0,20);if(/^(off|h|d|w)$/.test(j.rci||''))st.rci=j.rci;
     if(Array.isArray(j.rw))st.rw=j.rw.filter(function(x){return /^img:/.test(x)||WPS.some(function(w){return w[0]&&w[0]===x})}).slice(0,20);if(/^(off|h|d|w)$/.test(j.rwi||''))st.rwi=j.rwi;
     if(FCS.some(function(x){return x[0]===j.fc}))st.fc=j.fc;if(/^(|l|d)$/.test(j.fw||''))st.fw=j.fw||'';if(FFS.some(function(x){return x[0]===j.ff}))st.ff=j.ff;if(j.dv===2){if(j.b3===0||j.b3===1)st.b3=j.b3;if(j.c3===0||j.c3===1)st.c3=j.c3}else if(!FLATDEF){if(j.b3===0)st.b3=0;if(j.c3===0)st.c3=0}   /* 舊設定：六個平台一次改成平面（dv=2 之後照使用者選的） */
-    if(TXS.some(function(x){return x[0]===j.tx}))st.tx=j.tx;if(SHS.some(function(x){return x[0]===j.sh}))st.sh=j.sh;if(PRS.some(function(x){return x[0]===j.pr}))st.pr=j.pr;if(j.tc===''||colOf(j.tc))st.tc=j.tc||'';if(j.tc2&&colOf(j.tc2)&&st.tc)st.tc2=j.tc2;if(+j.ts>0)st.ts=+j.ts;if(j.br>=60&&j.br<=140)st.br=+j.br;if([90,95,100,105,110].indexOf(+j.fz)>=0)st.fz=+j.fz;if(j.co>=40&&j.co<=100)st.co=+j.co;if(/^(|snow|stars|bokeh|rain|v:[\w-]+)$/.test(j.mw||''))st.mw=j.mw||'';if(j.mwv>=0&&j.mwv<=90)st.mwv=+j.mwv}}catch(e){}}
+    if(TXS.some(function(x){return x[0]===j.tx}))st.tx=j.tx;if(SHS.some(function(x){return x[0]===j.sh}))st.sh=j.sh;if(PRS.some(function(x){return x[0]===j.pr}))st.pr=j.pr;if(j.tc===''||colOf(j.tc))st.tc=j.tc||'';if(j.tc2&&colOf(j.tc2)&&st.tc)st.tc2=j.tc2;if(+j.ts>0)st.ts=+j.ts;if(j.br>=60&&j.br<=140)st.br=+j.br;if([90,95,100,105,110].indexOf(+j.fz)>=0)st.fz=+j.fz;if(j.co>=40&&j.co<=100)st.co=+j.co;if(own&&/^(|snow|stars|bokeh|rain|v:[\w-]+)$/.test(j.mw||''))st.mw=j.mw||'';if(j.mwv>=0&&j.mwv<=90)st.mwv=+j.mwv}}catch(e){}}
  function save(){st.ts=Date.now();var js=JSON.stringify(st);try{localStorage.setItem(KEY,js)}catch(e){}try{idb('readwrite',function(o){return o.put(js,'st:'+KEY)})}catch(_){}if(GCK){try{window.GCTheme&&window.GCTheme.apply&&window.GCTheme.apply()}catch(_){}}}
  function idb(mode,fn){return new Promise(function(res){try{var rq=indexedDB.open('vrt_pal',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('kv')};rq.onerror=function(){res(null)};rq.onsuccess=function(){try{var tx=rq.result.transaction('kv',mode),r=fn(tx.objectStore('kv'));tx.oncomplete=function(){res(r&&r.result)};tx.onerror=tx.onabort=function(){res(null)}}catch(e){res(null)}}}catch(e){res(null)}})}
  function lum(c){var m=String(c||'').replace(/^\s*color\(srgb[^)]*\)/i,window.__vcs).match(/\d+(\.\d+)?/g);if(!m||m.length<3||(m.length>3&&+m[3]===0))return null;return (0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255}
@@ -494,21 +494,54 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
    '<div class="ty"><span style="width:100%;opacity:.7">按下效果 Press</span>'+PRS.map(function(x){return b('pr',x[0],x[1],st.pr)}).join('')+'</div>'}
  /* ===== v2.30 🎞️ 動態壁紙（2026-12-03 Paul：系統背景可以放像影片那樣會動的桌布）=====
     · 內建 4 種自己畫的動畫（雪夜、星空、光點、雨夜），不用下載、不放任何影片或別人的圖。
-    · 也可以放自己的影片（mp4／webm，最多 3 支、每支 80 MB 內）：只存在這台裝置的 IndexedDB，不上傳；同一台電腦各平台都能選用。
+    · 也可以放自己的影片（mp4／webm，最多 10 支、每支 80 MB 內）：只存在這台裝置的 IndexedDB，不上傳；各平台保存獨立的影片清單。
     · 畫在頁面最底層（卡片、按鈕在上面），遮罩可調；開著時靜態壁紙／照片先停。
     · 省電：畫面切走就暫停；系統設了「減少動態」就只畫一張靜止的。深色（整頁反相）時影片再反回來，顏色正常。 */
  var MWS=[['','無 None'],['snow','❄️ 雪夜 Snowy night'],['stars','✨ 星空 Starry sky'],['bokeh','🫧 光點 Bokeh'],['rain','🌧️ 雨夜 Rainy night']],MWL=null,MWK='',MWRAF=0,MWVIDS=[],MWURL='';
- function mwVidsLoad(){return idb('readonly',function(o){return o.get('mvids')}).then(function(a){MWVIDS=Array.isArray(a)?a.filter(function(x){return x&&x.id}).slice(0,3):[];return MWVIDS})}
+ var MWMAX=10,MWBYTES=80*1024*1024,MWNOTE='',MWPICKING=false,MWBUSY=false,MWOLD=[],MWRECOVER=false,MWLIST='mvids:'+PLAT,MWCLIP='mv:'+PLAT+':';
+ function mwMeta(a){return Array.isArray(a)?a.filter(function(x){return x&&typeof x.id==='string'&&/^[a-z0-9-]+$/i.test(x.id)}):[]}
+ function mwVidsLoad(){return Promise.all([idb('readonly',function(o){return o.get(MWLIST)}),idb('readonly',function(o){return o.get('mvids')})]).then(function(a){MWVIDS=mwMeta(a[0]);MWOLD=mwMeta(a[1]);return MWVIDS})}
+ function mwCurrent(){var k=st.mw||'';return k.indexOf('v:')!==0||MWVIDS.some(function(x){return 'v:'+x.id===k})?k:''}
+ function mwId(){return 'm'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}
+ function mwNotify(){try{localStorage.setItem('vrt_pal_mw:'+PLAT,String(Date.now()))}catch(_){}}
+ function mwEsc(v){return String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function mwNote(msg){MWNOTE=msg||'';var e=panel&&panel.querySelector('[data-mwstatus]');if(e)e.textContent=MWNOTE}
+ function mwWrite(f,id,legacy){return new Promise(function(resolve,reject){
+  var open;try{open=indexedDB.open('vrt_pal',1)}catch(err){reject(err);return}
+  open.onupgradeneeded=function(){open.result.createObjectStore('kv')};
+  open.onerror=function(){reject(open.error)};
+  open.onsuccess=function(){
+   var db=open.result,tx,o,err,next;
+   try{tx=db.transaction('kv','readwrite');o=tx.objectStore('kv')}catch(e){db.close();reject(e);return}
+   tx.oncomplete=function(){db.close();resolve(next)};
+   tx.onerror=function(e){err=err||(e.target&&e.target.error)};
+   tx.onabort=function(){db.close();reject(err||tx.error||new Error('ABORTED'))};
+   var req=o.get(MWLIST);
+   req.onsuccess=function(){try{
+    var current=mwMeta(req.result);
+    if(f){
+     if(current.length>=MWMAX){err=new Error('FULL');tx.abort();return}
+     if(legacy&&current.some(function(x){return x.fromLegacy===legacy.id})){err=new Error('ALREADY');tx.abort();return}
+     next=current.concat([{id:id,n:((legacy&&legacy.n)||f.name||'video').slice(0,120),sz:f.size,fromLegacy:legacy?legacy.id:null}]);o.put(f,MWCLIP+id);
+    }else{next=current.filter(function(v){return v.id!==id});o.delete(MWCLIP+id)}
+    o.put(next,MWLIST);
+   }catch(e){err=e;tx.abort()}};
+  };
+ })}
+ function mwMessage(e){if(e&&e.message==='FULL')return '已達 '+MWMAX+' 支影片上限 · Video limit reached';
+  if(e&&e.name==='QuotaExceededError')return '這台裝置的瀏覽器儲存空間不足，影片未存入。原有影片不受影響。 · Not enough local storage; existing videos were kept.';
+  return '影片未存入，請再試一次。 · Could not save the video on this device.'}
+
  function mwStop(){if(MWRAF)cancelAnimationFrame(MWRAF);MWRAF=0;if(MWURL){try{URL.revokeObjectURL(MWURL)}catch(_){}MWURL=''}}
  function mwDarkPage(){var c=lum(getComputedStyle(document.body).color);return c!=null&&c>0.55}
- function mwLayer(){try{if(!document.body)return;var on=!!st.mw;
+ function mwLayer(){try{if(!document.body)return;var selected=mwCurrent(),on=!!selected;
    if(!on){if(MWL){mwStop();MWL.remove();MWL=null;MWK=''}return}
    if(!MWL||!MWL.isConnected){MWL=document.createElement('div');MWL.id='vrtMWP';MWL.setAttribute('aria-hidden','true');MWL.style.cssText='position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:#0b1630';MWL.innerHTML='<div class="mwc" style="position:absolute;inset:0"></div><div class="mwv" style="position:absolute;inset:0"></div>';document.body.insertBefore(MWL,document.body.firstChild);MWK=''}
    var inv=/invert/.test(getComputedStyle(document.documentElement).filter||'');MWL.style.filter=inv?'invert(1) hue-rotate(180deg)':'';
    var dk=inv||mwDarkPage(),v=(st.mwv/100).toFixed(2);MWL.querySelector('.mwv').style.background=dk?'rgba(8,12,20,'+v+')':'rgba(255,255,255,'+v+')';
-   if(MWK===st.mw)return;MWK=st.mw;mwStop();var box=MWL.querySelector('.mwc');box.innerHTML='';
-   if(/^v:/.test(st.mw)){var id=st.mw.slice(2);idb('readonly',function(o){return o.get('mv:'+id)}).then(function(b){if(!b||MWK!==st.mw||!MWL)return;MWURL=URL.createObjectURL(b);var vd=document.createElement('video');vd.muted=true;vd.loop=true;vd.autoplay=true;vd.playsInline=true;vd.setAttribute('playsinline','');vd.src=MWURL;vd.style.cssText='width:100%;height:100%;object-fit:cover';box.appendChild(vd);vd.play().catch(function(){})});return}
-   var cv=document.createElement('canvas');cv.style.cssText='width:100%;height:100%;display:block';box.appendChild(cv);mwAnim(cv,st.mw)}catch(_){}}
+   if(MWK===selected)return;MWK=selected;mwStop();var box=MWL.querySelector('.mwc');box.innerHTML='';
+   if(/^v:/.test(selected)){var playing=selected,id=playing.slice(2);idb('readonly',function(o){return o.get(MWCLIP+id)}).then(function(b){if(!b||MWK!==playing||st.mw!==playing||!MWL||!box.isConnected)return;MWURL=URL.createObjectURL(b);var vd=document.createElement('video');vd.muted=true;vd.loop=true;vd.autoplay=true;vd.playsInline=true;vd.setAttribute('playsinline','');vd.src=MWURL;vd.style.cssText='width:100%;height:100%;object-fit:cover';box.appendChild(vd);vd.play().catch(function(){})});return}
+   var cv=document.createElement('canvas');cv.style.cssText='width:100%;height:100%;display:block';box.appendChild(cv);mwAnim(cv,selected)}catch(_){}}
  function mwAnim(cv,k){var x=cv.getContext('2d'),W=0,H=0,DPR=Math.min(2,window.devicePixelRatio||1),P=[],t0=performance.now(),last=0,RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,sd=k.length*977+13;
   function R(){sd=(sd*9301+49297)%233280;return sd/233280}
   function size(){W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;cv.width=W*DPR;cv.height=H*DPR;x.setTransform(DPR,0,0,DPR,0,0);init()}
@@ -538,13 +571,59 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
    else{x.globalCompositeOperation='lighter';HOUSES.forEach(function(h){var g=x.createRadialGradient(h.x,h.y,0,h.x,h.y,h.r);g.addColorStop(0,'hsla('+h.h+',90%,65%,.35)');g.addColorStop(1,'hsla('+h.h+',90%,60%,0)');x.fillStyle=g;x.beginPath();x.arc(h.x,h.y,h.r,0,6.28);x.fill()});x.globalCompositeOperation='source-over';
     x.strokeStyle='rgba(200,215,235,.35)';x.lineWidth=1;x.beginPath();P.forEach(function(p){p.y+=p.v*dt;p.x-=p.v*.12*dt;if(p.y>H){p.y=-p.l;p.x=Math.random()*W*1.1}x.moveTo(p.x,p.y);x.lineTo(p.x-p.l*.12,p.y+p.l)});x.stroke()}}
   size();var ro=null;try{ro=new ResizeObserver(function(){size()});ro.observe(cv)}catch(_){}frame(performance.now());if(RM)frame(performance.now()+40)}
- function mwPick(){if(MWVIDS.length>=3){alert('最多 3 支影片，先刪掉一支 · Max 3 videos');return}var inp=document.createElement('input');inp.type='file';inp.accept='video/mp4,video/webm,video/*';inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f)return;if(f.size>80*1024*1024){alert('影片太大（最多 80 MB）· Video too large (max 80 MB)');return}
-   var id='m'+Date.now().toString(36);idb('readwrite',function(o){return o.put(f,'mv:'+id)}).then(function(){MWVIDS.push({id:id,n:(f.name||'video').slice(0,40),sz:f.size});return idb('readwrite',function(o){return o.put(MWVIDS,'mvids')})}).then(function(){st.mw='v:'+id;save();apply();draw()})};inp.click()}
- function mwDel(id){if(!confirm('刪掉這支動態壁紙影片？（只刪這台裝置裡的這一支）\nDelete this wallpaper video from this device?'))return;MWVIDS=MWVIDS.filter(function(v){return v.id!==id});idb('readwrite',function(o){o.delete('mv:'+id);return o.put(MWVIDS,'mvids')});if(st.mw==='v:'+id){st.mw='';save();apply()}draw()}
- function mwRow(){return '<div class="swl">🎞️ 動態壁紙 Motion wallpaper（開著時靜態壁紙先停 · overrides wallpaper）</div><div class="mx" style="margin-top:0;flex-wrap:wrap">'+MWS.map(function(x){return '<button data-mw="'+x[0]+'" class="'+(st.mw===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+
-   MWVIDS.map(function(v){return '<span style="display:inline-flex;align-items:center;gap:2px"><button data-mw="v:'+v.id+'" class="'+(st.mw==='v:'+v.id?'on':'')+'" title="'+String(v.n).replace(/"/g,'')+'">🎬 '+String(v.n).replace(/[<>&"]/g,'').slice(0,14)+'</button><b data-mwx="'+v.id+'" title="刪掉 Delete" style="cursor:pointer;padding:0 4px">✕</b></span>'}).join('')+
-   (MWVIDS.length<3?'<button data-a="mvpick">＋ 我的影片 My video</button>':'')+'</div>'+(st.mw?'<div class="im" style="border:0;padding-top:0;margin-top:4px"><label>遮罩 Veil <input type="range" data-mwv="1" min="0" max="85" step="5" value="'+st.mwv+'"><span>'+st.mwv+'%</span></label></div>':'')+'<small>影片只存在這台裝置，不會上傳；畫面切走會暫停。遮罩越高，字越清楚。</small>'}
- function wpAll(){try{mwLayer();var k=st.mw?'__mwp':(BG&&!WPONLY)?'__photo:'+(st.img||'x')+':'+st.veil+':'+(document.documentElement.classList.contains('vp-dark')?1:0)+':'+(BGD[st.img||'x']&&BGD[st.img||'x'].length>20?1:0):(st.wp||'');docsAll().forEach(function(d){wpDoc(d,k)})}catch(_){}}
+ function mwPick(){
+  if(MWPICKING||MWBUSY)return;
+  if(MWVIDS.length>=MWMAX){mwNote('已有 '+MWVIDS.length+' 支影片，已達上限。若要新增，請先移除不需要的影片。 · Video limit reached.');return}
+  mwNote('');var inp=document.createElement('input');inp.type='file';inp.accept='video/*,.mp4,.webm,.mov,.m4v';
+  inp.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  inp.tabIndex=-1;inp.setAttribute('aria-hidden','true');(panel||document.body).appendChild(inp);MWPICKING=true;
+  var cleanup=function(){inp.remove();MWPICKING=false};
+  inp.addEventListener('cancel',cleanup,{once:true});
+  inp.addEventListener('change',function(){
+   var f=inp.files&&inp.files[0];cleanup();if(!f)return;
+   if(!f.size){mwNote('這個影片檔是空的。 · Empty video file.');return}
+   if(!/^video\//i.test(f.type)&&!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){mwNote('請選影片檔，例如 MP4 或 WebM。 · Choose a video file.');return}
+   if(f.size>MWBYTES){mwNote('每支影片限 80 MB。 · Maximum 80 MB per video.');return}
+   var id=mwId();
+   MWBUSY=true;mwNote('正在存影片… · Saving on this device…');
+   mwWrite(f,id).then(function(a){
+    MWVIDS=a;mwNotify();st.mw='v:'+id;save();apply();mwNote('已新增影片 · Video added');if(panel&&!panel.hidden)draw();
+   },function(e){mwNote(mwMessage(e));if(e&&e.message==='FULL')mwVidsLoad().then(function(){if(panel&&!panel.hidden)draw()});}).then(function(){MWBUSY=false},function(){MWBUSY=false});
+  },{once:true});
+  try{inp.click();MWPICKING=false}catch(_){cleanup();mwNote('無法打開影片選擇器。 · Could not open the video picker.')}
+  setTimeout(function(){if(inp.isConnected)inp.remove()},10*60*1000);
+ }
+ function mwDel(id){if(MWBUSY||!confirm('刪掉這支動態壁紙影片？（只刪這台裝置裡的這一支）\nDelete this wallpaper video from this device?'))return;
+  MWBUSY=true;
+  mwWrite(null,id).then(function(a){MWVIDS=a;mwNotify();if(st.mw==='v:'+id){st.mw='';save();apply()}mwNote('已移除影片 · Video removed');if(panel&&!panel.hidden)draw();},function(){mwNote('無法移除影片，原有影片未變更。 · Video not removed.');}).then(function(){MWBUSY=false},function(){MWBUSY=false});
+ }
+ function mwRecover(id){
+  if(MWBUSY)return;
+  var old=MWOLD.find(function(v){return v.id===id});
+  if(!old||MWVIDS.some(function(v){return v.fromLegacy===id}))return;
+  MWBUSY=true;mwNote('正在帶入本平台… · Copying to this platform…');
+  var localId=mwId();
+  idb('readonly',function(o){return o.get('mv:'+id)}).then(function(blob){
+   if(!blob||!blob.size)throw new Error('MISSING');
+   return mwWrite(blob,localId,old);
+  }).then(function(a){
+   MWVIDS=a;mwNotify();st.mw='v:'+localId;save();apply();mwNote('已帶入本平台，舊檔保留。 · Copied to this platform.');
+   if(panel&&!panel.hidden)draw();
+  },function(e){mwNote(e&&e.message==='MISSING'?'找不到這支舊影片的原檔。 · Old video file not found.':e&&e.message==='ALREADY'?'這支影片已帶入本平台。 · Already copied.':mwMessage(e));}).then(function(){MWBUSY=false},function(){MWBUSY=false});
+ }
+ function mwLegacyRow(){
+  var available=MWOLD.filter(function(v){return !MWVIDS.some(function(q){return q.fromLegacy===v.id})});
+  if(!available.length)return '';
+  return '<div class="mx" style="margin-top:3px"><button type="button" data-a="mwlegacy" aria-expanded="'+MWRECOVER+'">舊影片帶入本平台</button></div>'+
+   (MWRECOVER?'<div class="mx" style="flex-wrap:wrap">'+available.map(function(v){return '<button type="button" data-mwrecover="'+mwEsc(v.id)+'" title="'+mwEsc(v.n)+'">＋ '+mwEsc(String(v.n||'').slice(0,24))+'</button>'}).join('')+'</div>':'');
+ }
+ function mwRow(){return '<div class="swl">🎞️ 動態壁紙 Motion wallpaper <small style="white-space:nowrap">'+MWVIDS.length+'/'+MWMAX+'</small></div>'+
+   '<div class="mx" style="margin-top:0"><button type="button" data-a="mvpick">＋ 新增影片 Add video</button><small>每支 ≤80 MB</small></div>'+
+   '<div data-mwstatus role="status" style="overflow-wrap:anywhere;font-size:12px">'+mwEsc(MWNOTE)+'</div>'+
+   '<div class="mx" style="margin-top:4px;flex-wrap:wrap">'+MWS.map(function(x){return '<button data-mw="'+x[0]+'" class="'+(st.mw===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+
+   MWVIDS.map(function(v){return '<span style="display:inline-flex;align-items:center;gap:2px"><button data-mw="v:'+mwEsc(v.id)+'" class="'+(st.mw==='v:'+v.id?'on':'')+'" title="'+mwEsc(v.n)+'">🎬 '+mwEsc(String(v.n||'').slice(0,19))+'</button><b data-mwx="'+mwEsc(v.id)+'" title="移除影片 Remove video" style="cursor:pointer;padding:0 4px">✕</b></span>'}).join('')+
+   '</div>'+(mwCurrent()?'<div class="im" style="border:0;padding-top:0;margin-top:4px"><label>遮罩 Veil <input type="range" data-mwv="1" min="0" max="85" step="5" value="'+st.mwv+'"><span>'+st.mwv+'%</span></label></div>':'')+mwLegacyRow()+'<small>影片只存這台裝置的此平台，不共用、不上傳雲端。</small>'}
+ function wpAll(){try{mwLayer();var k=mwCurrent()?'__mwp':BG?'__photo:'+(st.img||'x')+':'+st.veil+':'+(document.documentElement.classList.contains('vp-dark')?1:0)+':'+(BGD[st.img||'x']&&BGD[st.img||'x'].length>20?1:0):(st.wp||'');docsAll().forEach(function(d){wpDoc(d,k)})}catch(_){}}
  function apply(){ if(!document.body)return;
   if(WPONLY){st.c='';st.c2=''}
   var c=COL.filter(function(x){return x[0]===st.c})[0]||COL[0],dark=!!c[4],h=document.documentElement,ov=dark?c[3]:(c[0]?c[2]:'');
@@ -555,7 +634,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
   var acc=(ov||dark)?(c2&&c2[0]&&ACC[c2[0]]?mixHex(ACC[c[0]],ACC[c2[0]]):ACC[c[0]]):'';if(acc)h.style.setProperty('--vp-acc',acc);else h.style.removeProperty('--vp-acc');h.classList.toggle('vp-acc',!!acc);
   var grd='';if(c2&&c2[0]&&!!c2[4]===!!c[4]&&c2[0]!==c[0]){var ca=dark?c[3]:c[2],cb=dark?c2[3]:c2[2];grd='linear-gradient(135deg,'+ca+' 0%,'+ca+' 18%,'+mixHex(ca,cb)+' 50%,'+cb+' 82%,'+cb+' 100%)'}
   if(ov){if(!tint){tint=document.createElement('div');tint.id='vpTint';tint.setAttribute('aria-hidden','true')}tint.style.background=grd||ov;if(tint.parentNode!==document.body)document.body.appendChild(tint)}else if(tint&&tint.parentNode)tint.parentNode.removeChild(tint);
-  var wc=!!st.wp||!!(BG&&!WPONLY);
+  var wc=!!st.wp||!!BG;
   /* v2.14 字色：同底色＝底色那一系的深色；深色模式整頁反相，先算好反相前的值 */
   var fcv='';if(st.fc==='bg')fcv=ACC[st.c]?(dark?ACC[st.c]:ACC[st.c]):(dark?'#e5e7eb':'#1f2937');else{var fx=FCS.filter(function(x){return x[0]===st.fc})[0];if(fx&&fx[2])fcv=dark?preInv(fx[2]):fx[2]}
   if(st.fc==='bg'&&dark&&!ACC[st.c])fcv=preInv('#e5e7eb');
@@ -644,14 +723,15 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
     e.__vpf=[e.style.getPropertyValue('color'),e.style.getPropertyPriority('color')];e.style.setProperty('color',best(e),'important');e.setAttribute('data-vpf','')}}catch(_){}}
  setInterval(function(){if(!document.hidden&&(document.documentElement.classList.contains('vp-on')||st.mw)){cards();if(st.wp||st.mw)wpAll()}},2500);
  try{new MutationObserver(palMO).observe(document.documentElement,{subtree:true,childList:true})}catch(_){}
+ function photoRow(){return '<div class="swl">🖼️ 我的照片 My photos（最多 10 張 · max 10）</div><div class="ph">'+IMGS.map(function(m){return '<span class="pt'+(st.img===m.id?' on':'')+'"><button data-im="'+m.id+'" style="background-image:url(&quot;'+m.d+'&quot;)" title="用這張 Use"></button><b data-imx="'+m.id+'" title="刪掉 Delete">✕</b></span>'}).join('')+(IMGS.length<10?'<button class="padd" data-a="pick" title="加照片 Add">＋</button>':'')+'</div>'+
+   (BG?'<div class="im" style="border:0;padding-top:0;margin-top:6px"><button data-a="clear">不用照片 No photo</button><label>遮罩 Veil <input type="range" min="30" max="95" step="5" value="'+st.veil+'"><span>'+st.veil+'%</span></label></div>':'')+'<small>照片只存在這台裝置的此平台，不共用、不上傳。遮罩越高，圖越淡、字越清楚。<br>Photos stay on this device. Higher veil = fainter image.</small>'}
  function draw(){ if(!panel||panel.hidden)return;
   var wpRow='<div class="swl">🧱 壁紙 Wallpaper'+(WPONLY?'':'（可以跟顏色、混色一起用 · works with any colour or mix）')+'</div><div class="wp">'+WPS.map(function(x){var w=x[0]?wpCss(x[0],false):null;return '<button data-w="'+x[0]+'" class="'+(st.wp===x[0]?'on':'')+'"><i style="'+(w?'background-image:'+w.i.join(',').replace(/"/g,"&quot;")+(w.pv===2?';background-size:cover;background-position:center bottom':w.pv?';background-size:auto 100%,100% 100%;background-position:30% 100%,0 0;background-color:#eef4fa':';background-size:'+w.s.join(',')):'background-color:#fff')+'"></i>'+x[1]+'</button>'}).join('')+'</div>';
-  if(WPONLY){panel.innerHTML='<b class="h">🧱 壁紙 Wallpaper（這個平台自己記住）</b>'+wpRow+mwRow()+rotHtml(false)+'<small>顏色請用這個平台原本的 🎨；這裡只管壁紙，每個平台各設各的。<br>Colours stay in this platform’s own 🎨; wallpaper is saved per platform.</small>';panel.innerHTML=tabBar()+(PTAB==='ui'&&window.VRTCompactUI?window.VRTCompactUI.html():PTAB==='ty'?styHtml():panel.innerHTML);place2();return}
+  if(WPONLY){panel.innerHTML='<b class="h">🧱 壁紙 Wallpaper（這個平台自己記住）</b>'+wpRow+mwRow()+photoRow()+rotHtml(false)+'<small>顏色請用這個平台原本的 🎨；這裡只管壁紙，每個平台各設各的。<br>Colours stay in this platform’s own 🎨; wallpaper is saved per platform.</small>';panel.innerHTML=tabBar()+(PTAB==='ui'&&window.VRTCompactUI?window.VRTCompactUI.html():PTAB==='ty'?styHtml():panel.innerHTML);place2();return}
   panel.innerHTML='<b class="h">🎨 背景顏色 Background（這個平台自己記住 · saved per platform）</b><div class="sw">'+COL.filter(function(x){return !x[4]}).map(function(x){return '<button data-c="'+x[0]+'" class="'+(st.c===x[0]?'on':'')+'"><i style="background:'+x[2]+'"></i>'+x[1]+'</button>'}).join('')+'</div>'+(PROD?'<div class="swl">明暗 Light / Dark（生產平台原本的）</div><div class="mx" style="margin-top:0"><button data-a="th-light">☀️ 淡色 Light</button><button data-a="th-dark">🌙 深色 Dark</button>'+(document.getElementById('themeBtn')?'<button data-a="oldbg">原本的背景選單</button>':'')+'</div>':'<div class="swl">深色 Dark</div><div class="sw">'+COL.filter(function(x){return x[4]}).map(function(x){return '<button data-c="'+x[0]+'" class="'+(st.c===x[0]?'on':'')+'"><i style="background:'+x[2]+'"></i>'+x[1]+'</button>'}).join('')+'</div>')+
    '<div class="mx"><button data-a="mix" class="'+(mixMode?'on':'')+'">🎨＋🎨 混色 Mix</button>'+(mixMode?'<span>再點一個顏色 pick a second colour</span>':'')+(st.c2&&colOf(st.c2)&&colOf(st.c)?'<span>'+colOf(st.c)[1].split(' ')[0]+'＋'+colOf(st.c2)[1].split(' ')[0]+' ＝ <i style="background:linear-gradient(135deg,'+colOf(st.c)[2]+','+colOf(st.c2)[2]+')"></i></span><button data-a="unmix">取消混色 Unmix</button>':'')+'</div>'+
    wpRow+mwRow()+
-   '<div class="swl">🖼️ 我的照片 My photos（最多 10 張 · max 10）</div><div class="ph">'+IMGS.map(function(m){return '<span class="pt'+(st.img===m.id?' on':'')+'"><button data-im="'+m.id+'" style="background-image:url(&quot;'+m.d+'&quot;)" title="用這張 Use"></button><b data-imx="'+m.id+'" title="刪掉 Delete">✕</b></span>'}).join('')+(IMGS.length<10?'<button class="padd" data-a="pick" title="加照片 Add">＋</button>':'')+'</div>'+
-   (BG?'<div class="im" style="border:0;padding-top:0;margin-top:6px"><button data-a="clear">不用照片 No photo</button><label>遮罩 Veil <input type="range" min="30" max="95" step="5" value="'+st.veil+'"><span>'+st.veil+'%</span></label></div>':'')+'<small>照片只存在這台裝置，不會上傳。遮罩越高，圖越淡、字越清楚。<br>Photos stay on this device. Higher veil = fainter image.</small>'+rotHtml(true);panel.innerHTML=tabBar()+(PTAB==='ui'&&window.VRTCompactUI?window.VRTCompactUI.html():PTAB==='ty'?styHtml():panel.innerHTML);
+   photoRow()+rotHtml(true);panel.innerHTML=tabBar()+(PTAB==='ui'&&window.VRTCompactUI?window.VRTCompactUI.html():PTAB==='ty'?styHtml():panel.innerHTML);
   place2() }
  /* v2.13 自動輪換：顏色一組、壁紙（含照片）一組，各自設「每小時／每天／每週」；照時鐘算第幾段輪到第幾個，平台開著才會換 */
  var IVS=[['off','不換 Off'],['h','每小時 Hourly'],['d','每天 Daily'],['w','每週 Weekly']];
@@ -682,10 +762,10 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
  function place2(){var a=(anchorEl&&anchorEl.offsetWidth)?anchorEl:(btn.offsetWidth?btn:document.getElementById('vmBox')),b=a.getBoundingClientRect(),w=Math.min(296,innerWidth-16),hh=panel.offsetHeight||260,up=b.bottom+6+hh>innerHeight-4&&b.top>hh;panel.style.top=Math.max(6,Math.min(innerHeight-hh-6,up?b.top-hh-6:b.bottom+6))+'px';panel.style.left=Math.max(8,Math.min(innerWidth-w-8,b.right-w))+'px'}
  function shrink(file){return (window.createImageBitmap?createImageBitmap(file):Promise.reject()).then(function(bmp){var k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8)})}
  /* v2.13 自己的照片最多 10 張（只存在這台裝置的 IndexedDB 'imgs:<平台>'），點縮圖＝用這張；可以放進壁紙輪換 */
- function imgSave(){idb('readwrite',function(s){return s.put(IMGS,'imgs:'+PLAT)});try{localStorage.setItem('vrt_pal_img',String(Date.now()))}catch(e){}}
+ function imgSave(){return idb('readwrite',function(s){return s.put(IMGS,'imgs:'+PLAT)}).then(function(k){if(!k)return false;try{localStorage.setItem('vrt_pal_img:'+PLAT,String(Date.now()))}catch(e){}return true})}
  function imgUse(id){var m=IMGS.filter(function(x){return x.id===id})[0];st.img=m?id:'';BG=m?m.d:null}
  function pick(){if(IMGS.length>=10){alert('最多 10 張，先刪掉一張 · Max 10 photos');return}var inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.multiple=true;inp.onchange=function(){var fs=[].slice.call(inp.files||[],0,10-IMGS.length);if(!fs.length)return;
-   Promise.all(fs.map(function(f){return shrink(f).catch(function(){return null})})).then(function(ds){var last='';ds.forEach(function(d){if(!d)return;var id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);IMGS.push({id:id,d:d});last=id});if(last){imgUse(last);save();imgSave();apply();draw()}})};inp.click()}
+   Promise.all(fs.map(function(f){return shrink(f).catch(function(){return null})})).then(function(ds){var last='',prev=IMGS.slice();ds.forEach(function(d){if(!d)return;var id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);IMGS.push({id:id,d:d});last=id});if(last){imgSave().then(function(ok){if(!ok){IMGS=prev;alert('照片沒有存入這個平台，請檢查瀏覽器可用空間。');return}imgUse(last);save();apply();draw()})}})};inp.click()}
  function mount(){ var box=document.getElementById('vmBox'); if(!box||btn)return !!btn;
   var s=document.createElement('style');s.id='vrt-pal-css';s.textContent=css+STYCSS+TXCSS+(PROD?'#themeBtn{display:none!important}':'')+(GCK?'#gc-theme-btn{display:none!important}':'');document.head.appendChild(s);
   btn=document.createElement('button');btn.id='vpBtn';btn.type='button';btn.title='背景顏色／背景圖 Background';btn.setAttribute('aria-label','Background colour');btn.textContent=WPONLY?'🧱':'🎨';if(WPONLY){btn.title='壁紙 Wallpaper';btn.setAttribute('aria-label','Wallpaper')}box.appendChild(btn);
@@ -695,6 +775,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
   panel.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.a==='th-light'||b.dataset.a==='th-dark'){var tv=b.dataset.a==='th-dark'?'dark':'light';try{if(typeof window.setTheme==='function'&&document.getElementById('themeBtn'))window.setTheme(tv);else if(window.VRTTheme)window.VRTTheme.set(tv)}catch(_){}setTimeout(function(){apply();draw()},60);return}
    if(b.dataset.a==='oldbg'){panel.hidden=true;var tb=document.getElementById('themeBtn');if(tb)setTimeout(function(){tb.click()},0);return}
    if(b.dataset.w!=null){st.wp=b.dataset.w;save();apply();draw();return}
+   if(b.dataset.a==='mwlegacy'){MWRECOVER=!MWRECOVER;draw();return}if(b.dataset.mwrecover){mwRecover(b.dataset.mwrecover);return}
    if(b.dataset.mw!=null){st.mw=b.dataset.mw;save();apply();draw();return}if(b.dataset.a==='mvpick'){mwPick();return}
    if(b.dataset.pt){if(b.dataset.pt==='mu'){panel.hidden=true;var mm=document.getElementById('vmMore'),dt=document.getElementById('vmDot'),sw0=document.getElementById('vmSw');setTimeout(function(){if(mm&&mm.offsetWidth)mm.click();else if(dt&&dt.offsetWidth)dt.click();else if(sw0)sw0.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true}))},0);return}PTAB=b.dataset.pt;draw();panel.scrollTop=0;return}
    if(b.dataset.sy){var sy=b.dataset.sy,sv=b.dataset.sv;if(sy==='reset'){st.fc='';st.fw='';st.ff='';st.fz=100;st.b3=FLATDEF?0:1;st.c3=FLATDEF?0:1;st.br=100;st.co=85;st.tx='';st.sh='';st.pr='n';st.tc='';st.tc2=''}else if(sy==='b3'||sy==='c3'||sy==='fz')st[sy]=+sv;else if(sy==='tc'&&tcMix&&st.tc&&sv&&sv!==st.tc){st.tc2=sv;tcMix=false}else{st[sy]=sv;if(sy==='tc'){st.tc2='';tcMix=false}}save();apply();draw();return}
@@ -714,14 +795,14 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
   panel.addEventListener('input',function(e){if(e.target.type==='range'){st.veil=+e.target.value;save();apply();var sp=panel.querySelector('label span');if(sp)sp.textContent=st.veil+'%'}});
   document.addEventListener('click',function(e){if(!panel.hidden&&!panel.contains(e.target)&&e.target!==btn&&!(e.target.closest&&e.target.closest('#vmPanel .pal')))panel.hidden=true},true);
   try{window.vrtMusic&&window.vrtMusic.place()}catch(e){} return true }
- function readImg(){if(WPONLY)return Promise.resolve();return idb('readonly',function(s){return s.get('imgs:'+PLAT)}).then(function(a){
+ function readImg(){return idb('readonly',function(s){return s.get('imgs:'+PLAT)}).then(function(a){
    if(Array.isArray(a)){IMGS=a.filter(function(x){return x&&x.id&&typeof x.d==='string'&&x.d.indexOf('data:image/')===0}).slice(0,10);return null}
    /* 舊版只有一張圖：搬進新的照片清單，原本有用就繼續用 */
-   return idb('readonly',function(s){return s.get('bg:'+PLAT)}).then(function(d){if(d==null&&!GCK)return idb('readonly',function(s){return s.get('bg')});return d}).then(function(d){IMGS=[];if(typeof d==='string'&&d.indexOf('data:image/')===0){IMGS=[{id:'p0',d:d}];if(!st.img)st.img='p0';save()}imgSave()})}).then(function(){imgUse(st.img);rotTick(true);apply();draw()})}
- function start(){load();rotTick(true);apply();readImg();mwVidsLoad().then(function(){if(st.mw){MWK='';mwLayer()}if(panel&&!panel.hidden)draw()});
+   return idb('readonly',function(s){return s.get('bg:'+PLAT)}).then(function(d){IMGS=[];if(typeof d==='string'&&d.indexOf('data:image/')===0){IMGS=[{id:'p0',d:d}];if(!st.img)st.img='p0';save();return imgSave()}})}).then(function(){imgUse(st.img);rotTick(true);apply();draw()})}
+ function start(){load();rotTick(true);apply();readImg();mwVidsLoad().then(function(){if(st.mw){MWK='';apply()}if(panel&&!panel.hidden)draw()});
   /* v2.20：localStorage 滿了存不進去時，設定改從 IndexedDB 的備份讀回來（比較新的那份為準），不會每次重開都忘記 */
   idb('readonly',function(o){return o.get('st:'+KEY)}).then(function(v){try{if(typeof v==='string'){var jv=JSON.parse(v);if((+jv.ts||0)>(+st.ts||0)){load(v);imgUse(st.img);apply();if(panel&&!panel.hidden)draw()}}}catch(_){}});var n=0,iv=setInterval(function(){if(mount()||++n>40)clearInterval(iv)},250);mount();
-  window.addEventListener('storage',function(e){if(e.key===KEY){load();imgUse(st.img);apply();draw()}else if(e.key==='vrt_pal_img')readImg()})}
+  window.addEventListener('storage',function(e){if(e.key===KEY){load();imgUse(st.img);apply();draw()}else if(e.key==='vrt_pal_img:'+PLAT)readImg();else if(e.key==='vrt_pal_mw:'+PLAT)mwVidsLoad().then(function(){apply();draw()})})}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 
