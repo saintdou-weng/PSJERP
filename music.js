@@ -230,7 +230,14 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
  var ACC={ivory:'#A8892F',beige:'#9A6B3F',yellow:'#C99700',orange:'#D9731A',pink:'#C9457A',purple:'#7B55C7',blue:'#2F6FC2',green:'#2E8B57',grey:'#56657A',dark:'#28303B',navy:'#265079',dpurple:'#59477D',dgreen:'#0B4D31',wine:'#803E4F',brown:'#66411C',slate:'#3C4B5F',teal:'#05494C',olive:'#363E00',midnight:'#3B4E8E'};
  function hx2(h){h=(h||'#ffffff').replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
  function mixHex(a,b){var x=hx2(a),y=hx2(b);return '#'+[0,1,2].map(function(i){return ('0'+Math.round((x[i]+y[i])/2).toString(16)).slice(-2)}).join('')}
- function colOf(k){return COL.filter(function(x){return x[0]===k})[0]||null}
+
+ /* 2026-12-22: 中淺色參考漸層（僅按鈕／卡片，可一鍵選；原深色色值及舊偏好保留）。 */
+ var CARD_GRADS=[["aurora","冰藍粉霞","Ice pink","ខៀវផ្កាឈូក","#65E7F8","#FFC2EE"],["orchid","蘭紫晨霧","Orchid mist","ផ្កាអ័រគីដេ","#F89FFD","#B29BF4"],["lime","青蘋果綠","Green apple","បៃតងផ្លែប៉ោម","#83CE8A","#D7FA85"],["sea","海藍晴空","Sea blue","ខៀវសមុទ្រ","#4EEEFF","#9CB5FF"],["lavender","薰衣草藍","Lavender blue","ស្វាយខៀវ","#DABAFF","#9BAAF5"]];
+ var CARD_HIDDEN=['midnight','slate','teal','olive','dpurple'];
+ function cardStart(g){return 'cardfilm-'+g[0]+'-a'}function cardEnd(g){return 'cardfilm-'+g[0]+'-b'}
+ function cardPresetCol(k){for(var i=0;i<CARD_GRADS.length;i++){var g=CARD_GRADS[i];if(k===cardStart(g))return [k,g[1]+' '+g[2]+' A',g[4]];if(k===cardEnd(g))return [k,g[1]+' '+g[2]+' B',g[5]]}return null}
+ function selectedCardPreset(){return CARD_GRADS.filter(function(g){return st.tc===cardStart(g)&&st.tc2===cardEnd(g)})[0]||null}
+ function colOf(k){return COL.filter(function(x){return x[0]===k})[0]||cardPresetCol(k)}
  var st={c:'',c2:'',veil:70,wp:'',img:'',rc:[],rci:'off',rw:[],rwi:'off',fc:'',fw:'',ff:'',fz:100,b3:FLATDEF?0:1,c3:FLATDEF?0:1,br:100,co:85,tx:'',sh:'',pr:'n',tc:'',tc2:'',dv:2,ts:0,mw:'',mwv:45},BG=null,IMGS=[],mixMode=false,tcMix=false;
  /* v2.14 字與樣式（每個平台各記各的） */
  var FCS=[['','原本 Default',''],['bg','同底色 Match',''],['k','黑 Black','#111827'],['dg','深灰 Charcoal','#374151'],['g','灰 Grey','#6b7280'],['nb','深藍 Navy','#1e3a8a'],['sb','海藍 Sea','#0f4c75'],['gn','深綠 Green','#14532d'],['br','咖啡 Brown','#5b3a29'],['wn','酒紅 Wine','#7f1d1d'],['pp','深紫 Purple','#4c1d95'],['w','白 White','#ffffff']];
@@ -451,19 +458,19 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
   else if(c&&c[0]&&!c[4]&&ACC[c[0]]){A=hxm(c[2],ACC[c[0]],.35);if(mixBg&&ACC[c2[0]])B=hxm(c2[2],ACC[c2[0]],.35)}
   else if(c&&c[4]){A=c[3]||'#cbd5e1';if(mixBg)B=c2[3]||''}
   else A=hxm(nat[0],nat[1],.45);
-  A=fit(A);if(B)B=fit(B);
+  var cardPreset=selectedCardPreset();if(!cardPreset){A=fit(A);if(B)B=fit(B)} /* reference colours remain medium/light */
   /* 字色：有選「字的顏色」而且看得清楚就用它；不然看底色深淺自動黑字／白字（淺底一定不會是白字） */
   var rl=function(hx){var a=hx2(hx).map(function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2]},
    cr=function(x,y){var p=rl(x),q=rl(y);return (Math.max(p,q)+0.05)/(Math.min(p,q)+0.05)},stops=B?[A,B,hxm(A,B,.5)]:[A],
    worst=function(t){return Math.min.apply(null,stops.map(function(s0){return cr(t,s0)}))};
   var want='';if(st.fc==='bg')want=ACC[st.c]||'#1f2937';else{var fx=FCS.filter(function(x){return x[0]===st.fc})[0];if(fx&&fx[2])want=fx[2]}
-  var bt=(want&&worst(want)>=3.2)?want:(worst('#1f2937')>=worst('#ffffff')?'#1f2937':'#ffffff');
+  var inkDark=cardPreset?'#172332':'#1f2937',minInk=cardPreset?4.5:3.2;var bt=(want&&worst(want)>=minInk)?want:(worst(inkDark)>=worst('#ffffff')?inkDark:'#ffffff');
   var mid=B?hxm(A,B,.5):A,bd=hxm(mid,'#000000',.25),gl=hxm(mid,'#ffffff',.35);
   var al=k==='glass'?'d9':'',ak=k==='glass'?'c0':((st.wp||st.img)&&st.co<100?('0'+Math.round(Math.max(.4,st.co/100)*255).toString(16)).slice(-2):'');
   var P=dark?preInv:function(x){return x};
   var gr=function(a2){return B?'linear-gradient(135deg,'+P(A)+a2+' 0%,'+P(hxm(A,B,.5))+a2+' 50%,'+P(B)+a2+' 100%)':'none'};
   TXV={'--vt-b':P(A)+al,'--vt-k':P(A)+ak,'--vt-gr':gr(al),'--vt-grk':gr(ak),'--vt-bt':P(bt),'--vt-bd':P(bd),'--vt-gl':P(gl)+'99','--vt-tex':L[0],'--vt-hl':L[1],'--vt-ts':L[2],'--vt-sd':L[3]};
-  TXV.__stops=stops.map(function(x){return hx2(P(x))});TXV.__bt=hx2(P(bt));TXV.__fc=!!want;
+  TXV.__stops=stops.map(function(x){return hx2(P(x))});TXV.__bt=hx2(P(bt));TXV.__fc=!!want;TXV.__minContrast=cardPreset?4.5:3;
   var cls=['vt-on',on?'vt-'+k:'',st.sh?'vt-sh-'+st.sh:'',st.pr!=='n'?'vt-pr':'',st.pr!=='n'?'vt-pr-'+st.pr:''].filter(Boolean);
   TXV.__cls=cls;TXV.__on=on;TXV.__sig=on?JSON.stringify([A,B,bt,dark,st.fc,k]):'';txDoc(document)}
  /* v2.20 卡片／按鈕裡的字：灰黑字（有選字色時）或看不清楚的字（對比不到 3 倍，例如淺卡片上的白字）→ 換成上面算好的字色。
@@ -478,7 +485,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
      var t=false;for(var c=e.firstChild;c;c=c.nextSibling)if(c.nodeType===3&&/\S/.test(c.nodeValue)){t=true;break}if(!t)continue;
      var own=false;for(var x=e;x&&x!==s0;x=x.parentElement){if(x!==e&&x.matches&&x.matches(SURF)){own=true;break}var m0=(w0.getComputedStyle(x).backgroundColor.replace(/^\s*color\(srgb[^)]*\)/i,window.__vcs).match(/[\d.]+/g)||[]).map(Number);if(x!==s0&&m0.length>=3&&(m0.length<4||m0[3]>0.5)){own=true;break}}
      if(own)continue;var m=(w0.getComputedStyle(e).color.replace(/^\s*color\(srgb[^)]*\)/i,window.__vcs).match(/[\d.]+/g)||[]).map(Number);if(m.length<3)continue;m=m.slice(0,3);
-     var grey=Math.max(m[0],m[1],m[2])-Math.min(m[0],m[1],m[2])<=42,low=Math.min.apply(null,TXV.__stops.map(function(sx){return cr(m,sx)}))<3;
+     var grey=Math.max(m[0],m[1],m[2])-Math.min(m[0],m[1],m[2])<=42,low=Math.min.apply(null,TXV.__stops.map(function(sx){return cr(m,sx)}))<(TXV.__minContrast||3);
      if(!(low||(grey&&TXV.__fc)))continue;e.__vtt=[e.style.getPropertyValue('color'),e.style.getPropertyPriority('color')];e.style.setProperty('color',bt,'important');e.setAttribute('data-vtt','')}}}catch(_){}}
  function txDoc(d){try{var h=d.documentElement;if(d!==document&&!d.getElementById('vrt-pal-tx')){var s4=d.createElement('style');s4.id='vrt-pal-tx';s4.textContent=TXCSS;(d.head||h).appendChild(s4)}
    var linked=h.getAttribute('data-psj-linked-surface')==='1';var want=linked?[]:(TXV.__cls||[]).filter(function(x){return x!=='vt-on'||TXV.__on});[].slice.call(h.classList).forEach(function(x){if(/^vt-/.test(x)&&want.indexOf(x)<0)h.classList.remove(x)});want.forEach(function(x){h.classList.add(x)});
@@ -490,7 +497,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
  function txHtml(b){var sw=function(k,on){var x=colOf(k);return '<button class="fc'+(on?' on':'')+'" data-sy="tc" data-sv="'+k+'" title="'+(x?x[1]:'自動 Auto')+'" style="'+(x?'background:'+x[2]:'background:linear-gradient(135deg,#fff 50%,#94a3b8 50%)')+'">'+(k===''?'自':'')+'</button>'};
   return '<div class="ty"><span style="width:100%;opacity:.7">質感 Material（按鈕和卡片一致）</span>'+TXS.map(function(x){return b('tx',x[0],x[1],st.tx)}).join('')+'</div>'+
    '<div class="ty"><span style="width:100%;opacity:.7">形狀 Shape</span>'+SHS.map(function(x){return b('sh',x[0],x[1],st.sh)}).join('')+'</div>'+
-   '<div class="ty"><span style="width:100%;opacity:.7">按鈕／卡片顏色 Colour（同一個色，比背景深一些）</span>'+sw('',st.tc==='')+COL.filter(function(x){return x[0]}).map(function(x){return sw(x[0],st.tc===x[0]||st.tc2===x[0])}).join('')+'<button data-a="tcmix" class="'+(tcMix?'on':'')+'">🎨＋🎨 漸層混色</button>'+(tcMix?'<span>再點第二個顏色</span>':'')+(st.tc2?'<button data-a="tcunmix">取消混色</button>':'')+'</div>'+
+   '<div class="ty"><span style="width:100%;opacity:.7">按鈕／卡片顏色 Colour（同一個色，比背景深一些）</span>'+sw('',st.tc==='')+COL.filter(function(x){return x[0]&&(!CARD_HIDDEN.includes(x[0])||st.tc===x[0]||st.tc2===x[0])}).map(function(x){return sw(x[0],st.tc===x[0]||st.tc2===x[0])}).join('')+CARD_GRADS.map(function(g){var on=st.tc===cardStart(g)&&st.tc2===cardEnd(g),label=g[1]+' '+g[2]+' '+g[3];return '<button type="button" class="fc'+(on?' on':'')+'" data-a="tcgradient" data-g="'+g[0]+'" aria-label="'+label+'" aria-pressed="'+on+'" title="'+label+'" style="background:linear-gradient(135deg,'+g[4]+','+g[5]+');border:1px solid #7890a6"></button>'}).join('')+((st.tc&&cardPresetCol(st.tc)&&!selectedCardPreset())?sw(st.tc,true):'')+'<button data-a="tcmix" class="'+(tcMix?'on':'')+'">🎨＋🎨 漸層混色</button>'+(tcMix?'<span>再點第二個顏色</span>':'')+(st.tc2?'<button data-a="tcunmix">取消混色</button>':'')+'</div>'+
    '<div class="ty"><span style="width:100%;opacity:.7">按下效果 Press</span>'+PRS.map(function(x){return b('pr',x[0],x[1],st.pr)}).join('')+'</div>'}
  /* ===== v2.30 🎞️ 動態壁紙（2026-12-03 Paul：系統背景可以放像影片那樣會動的桌布）=====
     · 內建 4 種自己畫的動畫（雪夜、星空、光點、雨夜），不用下載、不放任何影片或別人的圖。
@@ -778,6 +785,7 @@ window.__vcs=window.__vcs||function(m){var v=String(m).match(/color\(srgb\s+([\d
    if(b.dataset.a==='mwlegacy'){MWRECOVER=!MWRECOVER;draw();return}if(b.dataset.mwrecover){mwRecover(b.dataset.mwrecover);return}
    if(b.dataset.mw!=null){st.mw=b.dataset.mw;save();apply();draw();return}if(b.dataset.a==='mvpick'){mwPick();return}
    if(b.dataset.pt){if(b.dataset.pt==='mu'){panel.hidden=true;var mm=document.getElementById('vmMore'),dt=document.getElementById('vmDot'),sw0=document.getElementById('vmSw');setTimeout(function(){if(mm&&mm.offsetWidth)mm.click();else if(dt&&dt.offsetWidth)dt.click();else if(sw0)sw0.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true}))},0);return}PTAB=b.dataset.pt;draw();panel.scrollTop=0;return}
+   if(b.dataset.a==='tcgradient'){var grad=CARD_GRADS.filter(function(g){return g[0]===b.dataset.g})[0];if(!grad)return;st.tc=cardStart(grad);st.tc2=cardEnd(grad);tcMix=false;save();apply();draw();return}
    if(b.dataset.sy){var sy=b.dataset.sy,sv=b.dataset.sv;if(sy==='reset'){st.fc='';st.fw='';st.ff='';st.fz=100;st.b3=FLATDEF?0:1;st.c3=FLATDEF?0:1;st.br=100;st.co=85;st.tx='';st.sh='';st.pr='n';st.tc='';st.tc2=''}else if(sy==='b3'||sy==='c3'||sy==='fz')st[sy]=+sv;else if(sy==='tc'&&tcMix&&st.tc&&sv&&sv!==st.tc){st.tc2=sv;tcMix=false}else{st[sy]=sv;if(sy==='tc'){st.tc2='';tcMix=false}}save();apply();draw();return}
    if(b.dataset.im){imgUse(b.dataset.im);save();apply();draw();return}
    if(b.dataset.rci){st.rci=b.dataset.rci;save();rotTick(false);draw();return}if(b.dataset.rwi){st.rwi=b.dataset.rwi;save();rotTick(false);draw();return}
