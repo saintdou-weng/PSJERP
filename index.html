@@ -7051,7 +7051,7 @@ init();
 })();
 </script>
 
-<script src="music.js?v=20261210.vsc5" defer></script>
+<script src="music.js?v=20261222.ink2" defer></script>
 <script src="psj-links.js?v=14" defer></script>
 <!-- VRT swipe-tabs：左右滑動（手指／滑鼠拖曳）切換分頁，只聽手勢、不改資料 -->
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js" defer></script>
@@ -7175,18 +7175,18 @@ const st=d.createElement('style');st.textContent=css+'#vpPanel .psj-swatch,#vpPa
 'html[data-vrt-scene="1"] #vpTint{opacity:0!important}html[data-vrt-scene="1"] #vrtMWP{visibility:hidden!important}'+
 '@media(prefers-reduced-motion:reduce){html :is(.hd-tile,[data-vrt-surface]){transition:none!important}}';d.head.append(st);
 function unifySurface(){
-const cs=paletteList('card'),c=cs.length?cs.reduce((a,b,i)=>i?mix(a,b,1/(i+1)):b,null):null;
+const raw=paletteList('card'),readable=window.PSJReadableInk?.tone(raw),cs=raw.length?(readable?.stops||raw):[],c=cs.length?cs.reduce((a,b,i)=>i?mix(a,b,1/(i+1)):b,null):null;
 const css=':is(button:not([disabled]),a.btn,[role=button],.btn,.hbtn,.header-btn,.tool-btn,.tab,.tab-btn,.fab,.hd-tile,.hd-box,.card,.panel,.box,.kpi,.stat,.stat-card,.kpi-card,.sum-card,.recordCard,.tile,.module-card,.chart-card,.chart-box,.kpis>div,[data-vrt-surface]):not(#vpPanel *):not(#vmPanel *):not(#vmBox *):not(#vrtCosmic *):not(#osGraphHome *):not(.vrt-liquid-nav *):not(.danger):not(.dng):not(.btn-danger):not(.err):not([data-vrt-surface-ignore]):not([role=switch]):not(#vmToggle):not(#vpBtn)';
 function paint(doc){if(!doc?.head)return;let style=doc.getElementById('psj-shared-surface-v18');if(!style){style=doc.createElement('style');style.id='psj-shared-surface-v18';doc.head.append(style)}
-if(!c){if(style.textContent)style.textContent='';doc.documentElement.removeAttribute('data-psj-linked-surface');return}
+if(!c){if(style.textContent)style.textContent='';doc.documentElement.removeAttribute('data-psj-linked-surface');window.PSJReadableInk?.sync(doc,css,[],'');return}
 if(doc.documentElement.getAttribute('data-psj-linked-surface')!=='1')doc.documentElement.setAttribute('data-psj-linked-surface','1');
-const n=parseInt(c.slice(1),16),light=((n>>16)*.2126+((n>>8)&255)*.7152+(n&255)*.0722)>135,ink=light?'#172332':'#f4f7fb',glass=prefs.material==='glass',alpha=Math.max(25,Math.min(85,+prefs.glassOpacity||55)),flat=prefs.depth==='none'||prefs.relief==='flat';
-const rgba=h=>{const n=parseInt(h.slice(1),16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+(alpha/100)+')'};
-const fill=glass?'transparent':c,base=cs.length>1?palettePaint('card',glass?rgba:null):glass?'linear-gradient('+rgba(c)+','+rgba(c)+')':'linear-gradient('+c+','+c+')',texture=flat?base:'linear-gradient(145deg,#ffffff38,transparent 42%,#14283c12 82%,#ffffff15),'+base;
+const n=parseInt(c.slice(1),16),light=((n>>16)*.2126+((n>>8)&255)*.7152+(n&255)*.0722)>135,ink=readable?.ink||(light?'#172332':'#f4f7fb'),glass=prefs.material==='glass',alpha=Math.max(25,Math.min(85,+prefs.glassOpacity||55)),flat=prefs.depth==='none'||prefs.relief==='flat';
+const bg=paletteList('first')[0]||window.PSJReadableInk?.rgb(doc.body?doc.defaultView.getComputedStyle(doc.body).backgroundColor:'')||'#e4eaf0';let op=glass?alpha/100:1;while(glass&&op<1&&window.PSJReadableInk&&Math.min(...cs.map(x=>PSJReadableInk.contrast(ink,mix(bg,x,op))))<4.5)op=Math.min(1,op+.05);const rgba=h=>{const n=parseInt(h.slice(1),16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+op+')'};let ci=0;
+const fill=glass?'transparent':c,base=cs.length>1?palettePaint('card',()=>glass?rgba(cs[ci++]):cs[ci++]):glass?'linear-gradient('+rgba(c)+','+rgba(c)+')':'linear-gradient('+c+','+c+')',texture=flat?base:(ink==='#ffffff'?'linear-gradient(145deg,#00000012,transparent 42%,#00000016 82%,#ffffff08),':'linear-gradient(145deg,#ffffff30,transparent 42%,#14283c08 82%,#ffffff12),')+base;
 const root='html:root[data-psj-linked-surface="1"] body:is(body,#psj-shared-surface-priority) ',rule=root+css;
 const shadow=flat?'none':prefs.relief==='inset'?'inset 3px 4px 8px #23334755,inset -2px -2px 4px #fff8':'inset 0 2px 2px #fff8,inset 0 -2px 4px #23334730,0 3px 0 #53647844,0 5px 8px #20354925';
 const next=rule+'{background-color:'+fill+'!important;background-image:'+texture+'!important;color:'+ink+'!important;box-shadow:'+shadow+'!important;'+(glass?'backdrop-filter:blur(2px)!important;':'')+'}'+rule+':is(.on,.active,[aria-selected=true],[aria-pressed=true]){outline:2px solid #52778a!important;outline-offset:-2px;font-weight:750}';
-if(style.textContent!==next)style.textContent=next;
+if(style.textContent!==next)style.textContent=next;window.PSJReadableInk?.sync(doc,css,glass?cs.map(x=>mix(bg,x,op)):cs,ink);
 }
 paint(d);for(const fr of d.querySelectorAll('iframe.pframe')){try{if(!fr.dataset.psjSurfaceHook){fr.dataset.psjSurfaceHook='1';fr.addEventListener('load',()=>{try{paint(fr.contentDocument)}catch(_){}})}paint(fr.contentDocument)}catch(e){}}
 }
@@ -7212,7 +7212,7 @@ const box=d.createElement('div');box.className='psj-combined';const label=d.crea
 const slots=d.createElement('div');slots.style.cssText='display:flex;gap:5px;flex-wrap:wrap';box.append(slots);
 const g=d.createElement('div');g.className='psj-swatches';
 const pv=d.createElement('div');pv.style.cssText='height:52px;border:1px solid #68798b;border-radius:8px;margin:6px 0';
-function paint(){slots.replaceChildren();keys.forEach((key,i)=>{const bt=d.createElement('button');bt.type='button';bt.textContent=(i+1)+' · '+(colors[prefs[key]]?.[lang()+1]||T('未選','Unset','មិនទាន់ជ្រើស'));bt.style.cssText='padding:6px;border:1px solid #8290a0;border-radius:6px;background:'+(colors[prefs[key]]?.[0]||'#fff')+';color:#152535;'+(pick===key?'outline:2px solid #168477;':'');bt.onclick=e=>{e.stopPropagation();pick=key;paint()};slots.append(bt)});for(const x of g.children)x.setAttribute('aria-pressed',String(x.dataset.grad?(prefs.card==='cardfilm-'+x.dataset.grad+'-a'&&prefs.card2==='cardfilm-'+x.dataset.grad+'-b'&&!colors[prefs.card3]?.[0]&&!colors[prefs.card4]?.[0]):x.dataset.key===prefs[pick]));pv.style.background=palettePaint(k)||'#e4eaf0';preview(p)}
+function paint(){slots.replaceChildren();keys.forEach((key,i)=>{const bt=d.createElement('button');bt.type='button';bt.textContent=(i+1)+' · '+(colors[prefs[key]]?.[lang()+1]||T('未選','Unset','មិនទាន់ជ្រើស'));bt.style.cssText='padding:6px;border:1px solid #8290a0;border-radius:6px;background:'+(colors[prefs[key]]?.[0]||'#fff')+';color:'+(window.PSJReadableInk?.tone([colors[prefs[key]]?.[0]||'#fff']).ink||'#152535')+';'+(pick===key?'outline:2px solid #168477;':'');bt.onclick=e=>{e.stopPropagation();pick=key;paint()};slots.append(bt)});for(const x of g.children)x.setAttribute('aria-pressed',String(x.dataset.grad?(prefs.card==='cardfilm-'+x.dataset.grad+'-a'&&prefs.card2==='cardfilm-'+x.dataset.grad+'-b'&&!colors[prefs.card3]?.[0]&&!colors[prefs.card4]?.[0]):x.dataset.key===prefs[pick]));pv.style.background=palettePaint(k)||'#e4eaf0';preview(p)}
 const presets=[['莫奈','Monet','monet',['#F4F5F0','#4A746E','#B898C8']],['浮世繪','Ukiyo-e','ukiyo',['#F3ECD8','#1E4663','#CC3B2E']],['植物手繪','Botanical','botanical',['#F6F2E7','#2A4D3E','#C98A2E']],['包浩斯','Bauhaus','bauhaus',['#EFECE4','#252629','#E8A817']],['法式復古','French retro','french',['#FBF0EA','#6B1D2F','#2B7BBB']],['復古膠片','Film','film',['#EFECE6','#3B312B','#E06D3B']],['水墨山水','Ink wash','inkart',['#EDF3E9','#70B7AA','#175B59','#B99A52']],['柔霧水彩','Watercolour','waterart',['#FFF4E8','#AFCFEA','#E8B7CC','#D7E7BC']],['彩色油畫','Oil paint','oilart',['#F7EAD8','#72B6CC','#D5ACCF','#E7A17E']]];
 const row=d.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:5px;margin:8px 0';for(const [z,en,id,cs] of presets){cs.forEach((c,i)=>{colors[id+i]=[c,z+' '+(i+1),en+' '+(i+1),en+' '+(i+1)]});const bt=d.createElement('button');bt.type='button';bt.textContent=z+' / '+en;bt.style.cssText='border:1px solid #9aa6b0;border-radius:8px;padding:7px;background:linear-gradient(130deg,'+cs.join(',')+');color:#172332';bt.onclick=e=>{e.stopPropagation();keys.forEach((key,i)=>prefs[key]=i<cs.length?id+i:'keep');prefs[ratio]='70';if(k==='first')prefs.scene=({inkart:'ink',waterart:'water',oilart:'oil'})[id]||'keep';sync();paint()};row.append(bt)}box.append(row);
 if(k==='card')for(const [id,z,en,km,c1,c2] of cardFilm){const x=d.createElement('button'),dot=d.createElement('i');x.type='button';x.dataset.grad=id;x.className='psj-swatch';x.title=T(z,en,km);dot.style.background='linear-gradient(135deg,'+c1+','+c2+')';x.append(dot,d.createTextNode(T(z,en,km)));x.onclick=e=>{e.stopPropagation();keys.forEach((key,i)=>prefs[key]=i===0?'cardfilm-'+id+'-a':i===1?'cardfilm-'+id+'-b':'keep');prefs[ratio]='50';sync();paint()};g.append(x)}
@@ -7262,5 +7262,5 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 <script src="layout/psj-finance-compact-v1.js?v=20261220.1" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-report-ref-v1.js?v=20261220.footer1" defer></script>
 <script src="https://saintdou-weng.github.io/ac-hra-pay/shared/vrt-motion-preferences.js?v=20261209.4" defer></script>
-<script src="https://saintdou-weng.github.io/ac-admin/shared/psj-compact-tools-v1.js?v=20261220.row1" defer></script>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/psj-compact-tools-v1.js?v=20261222.fit2" defer></script>
 </body></html>
