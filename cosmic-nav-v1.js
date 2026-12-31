@@ -1617,14 +1617,14 @@ function refresh(){
   houseMount.resume();
  }
  if(!root?.isConnected){
-  stopHouse();root=d.createElement('div');root.id='vrtCosmic';root.dataset.version=p==='psjerp'?'PSJ-COSMIC-20261231.rail1':'PSJ-COSMIC-20261210.2';
+  stopHouse();root=d.createElement('div');root.id='vrtCosmic';root.dataset.version=p==='psjerp'?'PSJ-COSMIC-20261231.rail2':'PSJ-COSMIC-20261210.2';
   root.innerHTML='<div class="psjCosmicBar"><button type="button" data-mode="cards" aria-pressed="true"></button><button type="button" data-mode="graph" aria-pressed="false"></button><button type="button" data-mode="house" aria-pressed="false"></button><small class="psj-cosmic-version">v20261210.2</small></div><section id="osGraphHome" hidden></section><section id="psjHouseHome" hidden></section>';
   if(ga)content.before(root);else content.prepend(root);
   root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>showCards(b.dataset.mode==='cards',b.dataset.mode==='house'));
   graphDirty=true;osGraphFocus='';
  }
  if(root.lang!==lang()){
-  root.lang=lang();if(p==='psjerp')root.querySelector('.psj-cosmic-version').textContent='v20261230.4';
+  root.lang=lang();if(p==='psjerp')root.querySelector('.psj-cosmic-version').textContent='v20261231.2';
   root.querySelector('[data-mode="cards"]').textContent='▦ '+t('卡片選單','Card menu','កាត');
   root.querySelector('[data-mode="graph"]').textContent='◈ '+(p==='psjerp'?t('3D 鐵道流程','3D railway workflow','លំហូរផ្លូវដែក 3D'):t('動態選單','Dynamic menu','បណ្តាញ'));root.querySelector('[data-mode="house"]').textContent='⌂ '+t('3D 房屋','3D House','ផ្ទះ 3D');
  }
@@ -1645,15 +1645,15 @@ function psjFlowRender(host,all){
  const mount=d.createElement('div');mount.className='psj-rail-host';mount.dataset.noswipe='1';host.append(mount);
  const sh=mount.attachShadow({mode:'open'}),tr=t,esc=E;
  const stages=[
-  ['master','#407fd5','▤',tr('主檔建立','Master data','ទិន្នន័យមេ'),tr('款式・色號・SMV','Styles · SMV','ម៉ូត · SMV'),[['styles',tr('款式 SMV','Style & SMV','ម៉ូត SMV')]]],
-  ['order','#477de6','▣',tr('接單','Order intake','ការបញ្ជាទិញ'),tr('PO・數量・交期','PO · Qty · Due date','PO · ចំនួន · កាលបរិច្ឆេទ'),[['ordercenter',tr('訂單中心','Order centre','មជ្ឈមណ្ឌលបញ្ជាទិញ')],['prodorders',tr('製單結案','Production orders','បញ្ជាផលិត')],['custrep',tr('客戶預估','Forecast','ការព្យាករណ៍')]]],
+  ['master','#407fd5','▤',tr('主檔建立','Master data','ទិន្នន័យមេ'),tr('款式・色號・SMV','Styles · SMV','ម៉ូត · SMV'),[['styles',tr('款式 SMV','Style & SMV','ម៉ូត SMV')],['smvlog',tr('SMV 制度對照','SMV rules','ច្បាប់ SMV')]]],
+  ['order','#477de6','▣',tr('接單','Order intake','ការបញ្ជាទិញ'),tr('PO・數量・交期','PO · Qty · Due date','PO · ចំនួន · កាលបរិច្ឆេទ'),[['ordercenter',tr('訂單中心','Order centre','មជ្ឈមណ្ឌលបញ្ជាទិញ')],['prod-close',tr('製單結案','Production orders','បញ្ជាផលិត')],['forecast',tr('客戶預估','Forecast','ការព្យាករណ៍')]]],
   ['bom','#538be7','▦',tr('BOM 用料','BOM materials','សម្ភារៈ BOM'),tr('主副料・損耗','Materials · Waste','សម្ភារៈ · កាកសំណល់'),[['bom','BOM']]],
   ['purchase','#16b3a3','▰',tr('採購','Purchasing','ទិញ'),tr('採購單・單價','PO · Unit price','បញ្ជាទិញ · តម្លៃ'),[['purchase',tr('採購','Purchase','ទិញ')],['pprice',tr('採購單價','Purchase prices','តម្លៃទិញ')]]],
-  ['receive','#e6a331','▥',tr('進貨驗收','Receiving','ទទួលទំនិញ'),tr('驗收・退貨','Inspect · Returns','ត្រួតពិនិត្យ · ត្រឡប់'),[['receiving',tr('進貨驗收','Receiving','ទទួលទំនិញ')],['fabric',tr('布料／輔料','Fabric & accessories','ក្រណាត់')]]],
-  ['stock','#e6a331','▤',tr('庫存領料','Stock & issue','ស្តុក និងបើកសម្ភារៈ'),tr('領料・調撥・盤點','Issue · Transfer','បើក · ផ្ទេរ'),[['materials',tr('材料庫存','Materials','សម្ភារៈ')],['issues',tr('領料','Material issue','បើកសម្ភារៈ')],['stockmove',tr('庫存異動','Stock movement','ចលនាស្តុក')]]],
-  ['prod','#e45e64','▧',tr('生產','Production','ផលិតកម្ម'),tr('裁剪・車縫・品檢','Cut · Sew · QC','កាត់ · ដេរ · QC'),[['p-prodplan',tr('生產計劃','Production plan','ផែនការផលិត')],['p-sewing',tr('車縫生產','Sewing','ដេរ')],['p-qc',tr('品檢','Quality control','គុណភាព')]]],
+  ['receive','#e6a331','▥',tr('進貨驗收','Receiving','ទទួលទំនិញ'),tr('驗收・退貨','Inspect · Returns','ត្រួតពិនិត្យ · ត្រឡប់'),[['purchase',tr('採購與進貨・驗收','Purchasing & receiving','ទិញ និងទទួលទំនិញ')],['fabric',tr('布料／輔料','Fabric & accessories','ក្រណាត់')]]],
+  ['stock','#e6a331','▤',tr('庫存領料','Stock & issue','ស្តុក និងបើកសម្ភារៈ'),tr('領料・調撥・盤點','Issue · Transfer','បើក · ផ្ទេរ'),[['materials',tr('材料庫存','Materials','សម្ភារៈ')],['stocktake',tr('年底盤點計畫','Stocktake','រាប់ស្តុក')]]],
+  ['prod','#e45e64','▧',tr('生產','Production','ផលិតកម្ម'),tr('裁剪・車縫・品檢','Cut · Sew · QC','កាត់ · ដេរ · QC'),[['p-prodplan',tr('生產計劃','Production plan','ផែនការផលិត')],['p-sewing',tr('車縫生產','Sewing','ដេរ')],['p-qc',tr('品檢','Quality control','គុណភាព')],['p-spare',tr('機修零件','Spare parts','គ្រឿងបន្លាស់')],['rental',tr('機台租借','Machine rental','ជួលម៉ាស៊ីន')],['p-staffeff',tr('部門人員效率','Staff efficiency','ប្រសិទ្ធភាពបុគ្គលិក')],['p-tools',tr('器具工具','Equipment','ឧបករណ៍')]]],
   ['ship','#ee8250','▱',tr('入庫出貨','FG & shipping','ស្តុកសម្រេច · ដឹកជញ្ជូន'),tr('成品・裝櫃','FG · Container','ផលិតផល · កុងតឺន័រ'),[['finished-goods',tr('成品入庫','Finished goods','ផលិតផលសម្រេច')],['shipping',tr('出貨','Shipping','ដឹកជញ្ជូន')]]],
-  ['cost','#a487ee','◈',tr('帳款成本','Finance & cost','គណនេយ្យ · ថ្លៃដើម'),tr('應收・應付・成本','AR · AP · Cost','AR · AP · ថ្លៃដើម'),[['invoices',tr('應收帳款','Receivables','ត្រូវទទួល')],['payables',tr('應付帳款','Payables','ត្រូវបង់')],['costing',tr('成本分析','Costing','ថ្លៃដើម')],['factory-cost',tr('製造費用','Factory costs','ថ្លៃរោងចក្រ')]]]
+  ['cost','#a487ee','◈',tr('帳款成本','Finance & cost','គណនេយ្យ · ថ្លៃដើម'),tr('應收・應付・成本','AR · AP · Cost','AR · AP · ថ្លៃដើម'),[['invoices',tr('應收帳款','Receivables','ត្រូវទទួល')],['payables',tr('應付帳款','Payables','ត្រូវបង់')],['costing',tr('成本分析','Costing','ថ្លៃដើម')],['factory-cost',tr('製造費用','Factory costs','ថ្លៃរោងចក្រ')],['apsum',tr('應付彙總','Payables summary','សង្ខេបប្រាក់ត្រូវបង់')],['labor',tr('人工成本','Labor cost','ថ្លៃពលកម្ម')]]]
  ];
  const navItems=all.flatMap(g=>g.items.map(it=>({...it,group:g.id})));
  const prefsKey='psjerp_rail_workflow_v1',routeUrl='https://saintdou-weng.github.io/ac-admin/apps/world/island1.html?embed=erp-flow';
@@ -1699,7 +1699,7 @@ function psjFlowRender(host,all){
  function go(k){if(!k)return;closeWide();location.hash='#'+k}
  function newLink(k,n){let b=d.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>go(k);return b}
  function group(links,title){let h=d.createElement('div');h.className='group';h.textContent=title;links.append(h)}
- function panel(){detail.replaceChildren();let hdr=d.createElement('div');hdr.className='detailtop';let title=d.createElement('div'),strong=d.createElement('strong'),sub=d.createElement('small');strong.textContent=detailAll?tr('全部功能入口','All function shortcuts','មុខងារទាំងអស់'):stages[selected][3];sub.textContent=detailAll?tr('原有功能不變','Existing shortcuts unchanged','មុខងារដើម'):stages[selected][4];title.append(strong,sub);hdr.append(title);if(detailAll){let back=d.createElement('button');back.textContent=tr('返回車站','Back to station','ត្រឡប់');back.onclick=()=>{detailAll=false;panel()};hdr.append(back)}detail.append(hdr);let links=d.createElement('div');links.className='links';detail.append(links);if(detailAll){for(const a of all){group(links,a.name);for(const it of a.items)links.append(newLink(it.k,(it.ic||'')+' '+it.name))}}else for(const [k,n] of stages[selected][5])links.append(newLink(k,navItems.find(it=>it.k===k)?.name||n));}
+ function panel(){detail.replaceChildren();let hdr=d.createElement('div');hdr.className='detailtop';let title=d.createElement('div'),strong=d.createElement('strong'),sub=d.createElement('small');strong.textContent=detailAll?tr('全部功能入口','All function shortcuts','មុខងារទាំងអស់'):stages[selected][3];sub.textContent=detailAll?tr('原有功能不變','Existing shortcuts unchanged','មុខងារដើម'):stages[selected][4];title.append(strong,sub);hdr.append(title);if(detailAll){let back=d.createElement('button');back.textContent=tr('返回車站','Back to station','ត្រឡប់');back.onclick=()=>{detailAll=false;panel()};hdr.append(back)}detail.append(hdr);let links=d.createElement('div');links.className='links';detail.append(links);if(detailAll){for(const a of all){group(links,a.name);for(const it of a.items)links.append(newLink(it.k,(it.ic||'')+' '+it.name))}const seen=new Set(navItems.map(it=>it.k));for(const stage of stages){const more=stage[5].filter(([k])=>!seen.has(k));if(more.length){group(links,stage[3]);for(const [k,n] of more){seen.add(k);links.append(newLink(k,n))}}}}else for(const [k,n] of stages[selected][5])links.append(newLink(k,navItems.find(it=>it.k===k)?.name||n));}
  stages.forEach((s,i)=>{let b=d.createElement('button');b.type='button';b.className='station';b.style.setProperty('--station',s[1]);b.setAttribute('aria-pressed',String(i===selected));b.innerHTML='<span class="track"><i>'+String(i+1).padStart(2,'0')+'</i></span><span>'+esc(s[3])+'</span>';b.onclick=()=>choose(i);stations.append(b);bts.push(b)});
  function choose(i){selected=i;detailAll=false;pendingSeek=true;store();bts.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));panel();seekStation()}
  function seekStation(){if(!ready||!pendingSeek)return;try{let app=frame.contentWindow.RailwayApp;if(!app?.seek)return;app.seek(progress[selected]);pendingSeek=false}catch(e){console.warn('ERP rail station seek',e)}}
