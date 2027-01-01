@@ -137,7 +137,7 @@
       '<p class="small muted" style="margin:0 0 6px">公司電腦週一到週五 08:00 從 ERP 資料庫匯出後（假日關機時，開機後自動補跑），自動打開這頁、讀 ERP_export、核對無誤才匯入並上雲端、發 Telegram 摘要。核對不符或筆數變少的檔不會匯入，會另外通知。</p>' +
       '<div class="small">資料夾：<b>' + esc(s.folder || '未連接') + '</b>　上次執行：' + esc(s.last || s.lastTry || '—') + '</div>' +
       '<div style="margin:6px 0;color:' + c + ';font-weight:600">' + esc(s.msg || '') + '</div>' + det +
-      (s.eta ? '<div class="small" style="margin-top:4px">🧶 布到廠推算：' + (s.eta.ok ? '已送生產平台（' + esc(s.eta.at) + '），還沒到 ' + fmtN(s.eta.open) + ' 項，台北出貨到進廠約 ' + s.eta.days + ' 天' : '⚠️ 沒送成功（' + esc(s.eta.at) + '）：' + esc(s.eta.err || '')) + '</div>' : '') +
+      (s.eta ? '<div class="small" style="margin-top:4px">🧶 布到廠推算：' + (s.eta.ok ? '已送生產平台（' + esc(s.eta.at) + '），還沒到 ' + fmtN(s.eta.open) + ' 項，台北出貨到進廠約 ' + s.eta.days + ' 天' + (s.erpdaily ? (s.erpdaily.ok ? '；倉庫／成品／接單每日數量也送了' : '；⚠️ 倉庫每日數量沒送成功') : '') : '⚠️ 沒送成功（' + esc(s.eta.at) + '）：' + esc(s.eta.err || '')) + '</div>' : '') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="erpAutoConn">📂 連接 ERP_export 資料夾</button><button class="btn pri" id="erpAutoRun">▶ 立即自動匯入一次</button><button class="btn" id="erpAutoFix" title="把 U1016、N 最近 3 天的檔全部重新核對一次：和雲端不同的（例如被舊檔蓋掉的）換回這次匯出的版本">🔁 用最新匯出重新校正</button></div></div>';
   }
   function paint() {
@@ -166,7 +166,9 @@
       if (!g.VRTSmartSync) await loadJs(base + 'vrt-smart-sync-v3.js' + v);
       if (!g.VRTFabricEta) await loadJs(base + 'vrt-fabric-eta-v1.js' + v);
       var R = await g.VRTFabricEta.publish({ DB: DB, url: g.PROD_GAS }), ok = !(R.push && R.push.ok === false);
-      s = state(); s.eta = { at: now(), ok: ok, rows: R.rows.length, days: R.days, open: R.rows.filter(function (r) { return r.status === 'est'; }).length, old: R.rows.filter(function (r) { return r.status === 'old'; }).length }; saveState(s); paint(); return R;
+      /* 2027-01-02：倉庫收發、成品入庫、接單、出貨每天的數量（不含金額）→ 生產各部門日週報 */
+      var ed = null; try { if (!g.VRTErpDaily) await loadJs(base + 'vrt-erp-daily-v1.js' + v); ed = await g.VRTErpDaily.publish({ DB: DB, url: g.PROD_GAS }); } catch (e2) { console.warn('erpdaily', e2); }
+      s = state(); s.erpdaily = { at: now(), ok: !!ed, rows: ed ? ed.rows.length : 0 }; s.eta = { at: now(), ok: ok, rows: R.rows.length, days: R.days, open: R.rows.filter(function (r) { return r.status === 'est'; }).length, old: R.rows.filter(function (r) { return r.status === 'old'; }).length }; saveState(s); paint(); return R;
     } catch (e) { s = state(); s.eta = { at: now(), ok: false, err: String(e && e.message || e) }; saveState(s); paint(); return { ok: false, err: s.eta.err }; }
   }
 
