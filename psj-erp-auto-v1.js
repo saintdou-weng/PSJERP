@@ -134,9 +134,10 @@
     if (R) det = (R.imported && R.imported.length ? '<div>✅ ' + R.imported.map(function (x) { return esc(x.file) + ' ' + fmtN(x.rows); }).join('、') + '</div>' : '') +
       (R.held && R.held.length ? R.held.map(function (h) { return '<div style="color:#dc2626">⛔ ' + esc(h.file) + '：' + esc(h.why) + '</div>'; }).join('') : '');
     return '<div class="panel mt" id="erpAutoPanel" style="border-left:5px solid ' + c + '"><h2 style="margin:0 0 6px">🤖 ERP 自動匯入</h2>' +
-      '<p class="small muted" style="margin:0 0 6px">公司電腦每週三、週五 08:00 從 ERP 資料庫匯出後（假日關機時，開機後自動補跑），自動打開這頁、讀 ERP_export、核對無誤才匯入並上雲端、發 Telegram 摘要。核對不符或筆數變少的檔不會匯入，會另外通知。</p>' +
+      '<p class="small muted" style="margin:0 0 6px">公司電腦週一到週五 08:00 從 ERP 資料庫匯出後（假日關機時，開機後自動補跑），自動打開這頁、讀 ERP_export、核對無誤才匯入並上雲端、發 Telegram 摘要。核對不符或筆數變少的檔不會匯入，會另外通知。</p>' +
       '<div class="small">資料夾：<b>' + esc(s.folder || '未連接') + '</b>　上次執行：' + esc(s.last || s.lastTry || '—') + '</div>' +
       '<div style="margin:6px 0;color:' + c + ';font-weight:600">' + esc(s.msg || '') + '</div>' + det +
+      (s.eta ? '<div class="small" style="margin-top:4px">🧶 布到廠推算：' + (s.eta.ok ? '已送生產平台（' + esc(s.eta.at) + '），還沒到 ' + fmtN(s.eta.open) + ' 項，台北出貨到進廠約 ' + s.eta.days + ' 天' : '⚠️ 沒送成功（' + esc(s.eta.at) + '）：' + esc(s.eta.err || '')) + '</div>' : '') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="erpAutoConn">📂 連接 ERP_export 資料夾</button><button class="btn pri" id="erpAutoRun">▶ 立即自動匯入一次</button><button class="btn" id="erpAutoFix" title="把 U1016、N 最近 3 天的檔全部重新核對一次：和雲端不同的（例如被舊檔蓋掉的）換回這次匯出的版本">🔁 用最新匯出重新校正</button></div></div>';
   }
   function paint() {
@@ -157,6 +158,18 @@
     anchor.insertAdjacentHTML('beforebegin', panelHTML()); bind();
   }
 
+  /* 2027-01-01：ERP 匯入後，用主料採購單＋實際進貨算「布哪天到廠」，推到生產平台雲端（tool=fabriceta）給 AI 排單用。只讀 ERP 資料；失敗只記在面板，不影響匯入。 */
+  function loadJs(u) { return new Promise(function (res, rej) { var e = document.createElement('script'); e.src = u; e.onload = res; e.onerror = function () { rej(new Error('載入失敗 ' + u)); }; document.head.appendChild(e); }); }
+  async function publishEta() {
+    var s, base = (g.PROD_SITE || 'https://saintdou-weng.github.io/vrt-prod/'), v = '?v=' + new Date().toISOString().slice(0, 10);
+    try {
+      if (!g.VRTSmartSync) await loadJs(base + 'vrt-smart-sync-v3.js' + v);
+      if (!g.VRTFabricEta) await loadJs(base + 'vrt-fabric-eta-v1.js' + v);
+      var R = await g.VRTFabricEta.publish({ DB: DB, url: g.PROD_GAS }), ok = !(R.push && R.push.ok === false);
+      s = state(); s.eta = { at: now(), ok: ok, rows: R.rows.length, days: R.days, open: R.rows.filter(function (r) { return r.status === 'est'; }).length, old: R.rows.filter(function (r) { return r.status === 'old'; }).length }; saveState(s); paint(); return R;
+    } catch (e) { s = state(); s.eta = { at: now(), ok: false, err: String(e && e.message || e) }; saveState(s); paint(); return { ok: false, err: s.eta.err }; }
+  }
+
   function boot() {
     new MutationObserver(function () { mount(); }).observe(document.body, { childList: true, subtree: true });
     g.addEventListener('hashchange', mount); mount();
@@ -166,12 +179,12 @@
       (function wait() {
         if (typeof handleFiles === 'function' && typeof confirmERPAll === 'function' && typeof DB !== 'undefined' && DB && typeof CLOUD !== 'undefined' && !CLOUD.busy) {
           if (location.hash !== '#smart-import') location.hash = '#smart-import';
-          setTimeout(function () { run({ auto: true }).then(function (r) { document.title = (r.ok ? (r.held ? '⚠️ ' : '✅ ') : '❌ ') + 'ERP 自動匯入 · ' + document.title; }); }, 4000);
+          setTimeout(function () { run({ auto: true }).then(function (r) { publishEta(); document.title = (r.ok ? (r.held ? '⚠️ ' : '✅ ') : '❌ ') + 'ERP 自動匯入 · ' + document.title; }); }, 4000);
         } else if (Date.now() - t0 < 120000) setTimeout(wait, 1000);
-        else run({ auto: true });
+        else run({ auto: true }).then(publishEta);
       })();
     }
   }
-  g.PSJErpAuto = { run: run, connect: connect, state: state, gate: gate };
+  g.PSJErpAuto = { run: run, publishEta: publishEta, connect: connect, state: state, gate: gate };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);
